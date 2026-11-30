@@ -24,6 +24,8 @@ public static class DependencyInjection
         // Repositories
         services.AddScoped<ITenantRegistrationRepository, TenantRegistrationRepository>();
         services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<IExpenseCategoryRepository, ExpenseCategoryRepository>();
+        services.AddScoped<IExpenseRepository, ExpenseRepository>();
 
         // Infrastructure Services
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();

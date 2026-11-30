@@ -54,6 +54,8 @@ builder.Services.AddInfrastructureServices(builder.Configuration);
 // Application Services & Context Dependency Injection
 builder.Services.AddScoped<ITenantRegistrationService, TenantRegistrationService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IExpenseCategoryService, ExpenseCategoryService>();
+builder.Services.AddScoped<IExpenseService, ExpenseService>();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 // Configure Rate Limiting (Protects Login from brute force attacks)
