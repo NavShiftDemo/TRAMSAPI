@@ -55,6 +55,9 @@ public class ApplicationDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // Store all TRAMS tables inside the PostgreSQL 'trams' schema
+        modelBuilder.HasDefaultSchema("trams");
+
         // Apply all individual entity configuration files from this assembly
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
 

@@ -19,7 +19,11 @@ public static class DependencyInjection
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(
                 connectionString,
-                b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
+                b =>
+                {
+                    b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
+                    b.MigrationsHistoryTable("tb_trams_ef_migrations_history", "trams");
+                }));
 
         // Repositories
         services.AddScoped<ITenantRegistrationRepository, TenantRegistrationRepository>();
