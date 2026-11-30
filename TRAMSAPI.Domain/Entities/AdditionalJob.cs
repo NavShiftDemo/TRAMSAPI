@@ -1,6 +1,8 @@
+using TRAMSAPI.Domain.Common;
+
 namespace TRAMSAPI.Domain.Entities;
 
-public class AdditionalJob
+public class AdditionalJob : ISoftDeletable
 {
     public long WaitingId { get; set; }
     public long TenantId { get; set; }
@@ -8,6 +10,7 @@ public class AdditionalJob
     public DateTime WaitingStartTime { get; set; }
     public DateTime WaitingEndTime { get; set; }
     public decimal Amount { get; set; }
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long? CreatedBy { get; set; }
     public string? Reason { get; set; }

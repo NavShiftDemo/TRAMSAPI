@@ -1,14 +1,17 @@
+using TRAMSAPI.Domain.Common;
+
 namespace TRAMSAPI.Domain.Entities;
 
 /// <summary>
 /// Defines the individual actions available under each menu.
 /// </summary>
-public class ActionMaster
+public class ActionMaster : ISoftDeletable
 {
     public long ActionId { get; set; }
     public string ActionName { get; set; } = string.Empty;
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long? CreatedBy { get; set; }
 

@@ -50,6 +50,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<long?>("RoleId")
                         .HasColumnType("bigint")
                         .HasColumnName("role_id");
@@ -116,6 +122,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("ifsc");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<string>("MobileNumber")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -175,6 +187,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.HasKey("ActionId");
 
                     b.ToTable("tb_trams_action_master", "trams");
@@ -200,6 +218,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.Property<long?>("CreatedBy")
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
+
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
 
                     b.Property<long>("JobId")
                         .HasColumnType("bigint")
@@ -253,6 +277,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("Incentive")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("incentive");
+
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
 
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
@@ -355,6 +385,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<DateOnly?>("LicenseExpiryDate")
                         .HasColumnType("date")
                         .HasColumnName("license_expiry_date");
@@ -383,7 +419,8 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "UserId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("is_delete = false");
 
                     b.ToTable("tb_trams_driver_operator_detail", "trams");
                 });
@@ -484,6 +521,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("expense_date");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<bool>("IsForVehicle")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -564,6 +607,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
@@ -601,6 +650,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
 
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
@@ -647,6 +702,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.Property<long?>("ImplementMasterId")
                         .HasColumnType("bigint")
                         .HasColumnName("implement_master_id");
+
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
 
                     b.Property<string>("Name")
                         .HasMaxLength(150)
@@ -704,6 +765,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
@@ -749,6 +816,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.Property<int>("From")
                         .HasColumnType("integer")
                         .HasColumnName("from");
+
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
 
                     b.Property<string>("JobKey")
                         .IsRequired()
@@ -814,6 +887,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("discount");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<string>("JobKey")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -874,6 +953,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<string>("MaintenanceName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -916,6 +1001,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<long>("MenuId")
                         .HasColumnType("bigint")
                         .HasColumnName("menu_id");
@@ -952,6 +1043,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<string>("MenuKey")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -967,7 +1064,8 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasKey("MenuId");
 
                     b.HasIndex("MenuKey")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("is_delete = false");
 
                     b.ToTable("tb_trams_menu_master", "trams");
                 });
@@ -1009,6 +1107,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.Property<long?>("ImplementAssetId")
                         .HasColumnType("bigint")
                         .HasColumnName("implement_asset_id");
+
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
 
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
@@ -1067,6 +1171,18 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
+                    b.Property<bool>("IsSystemRole")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_system_role");
+
                     b.Property<string>("RoleName")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -1080,7 +1196,8 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasKey("RoleId");
 
                     b.HasIndex("TenantId", "RoleName")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("is_delete = false");
 
                     b.ToTable("tb_trams_role", "trams");
 
@@ -1091,8 +1208,10 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Developer with system administrative privileges",
                             IsActive = true,
+                            IsDelete = false,
+                            IsSystemRole = true,
                             RoleName = "Developer",
-                            TenantId = 1L
+                            TenantId = 0L
                         });
                 });
 
@@ -1112,6 +1231,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.Property<long?>("CreatedBy")
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
+
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
 
                     b.Property<decimal>("SalaryAmount")
                         .HasColumnType("numeric(18,2)")
@@ -1393,6 +1518,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<string>("TenantCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -1410,7 +1541,8 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId");
 
                     b.HasIndex("TenantCode")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("is_delete = false");
 
                     b.ToTable("tb_trams_tenant_master", "trams");
 
@@ -1423,6 +1555,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                             CompanyPhoneNo = "0000000000",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
+                            IsDelete = false,
                             TenantCode = "DEFAULT"
                         });
                 });
@@ -1464,6 +1597,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
 
                     b.Property<bool>("IsSystemUser")
                         .ValueGeneratedOnAdd()
@@ -1522,6 +1661,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "admin123@gmail.com",
                             IsActive = true,
+                            IsDelete = false,
                             IsSystemUser = true,
                             Name = "Admin",
                             PasswordHash = "$2a$11$e8xr3VpVy9w5RZZaH6N5quaU4ljjMCa2WVAgZR5.TNKY35yvnLKve",
@@ -1643,6 +1783,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<long>("RoleId")
                         .HasColumnType("bigint")
                         .HasColumnName("role_id");
@@ -1671,6 +1817,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                             UserRoleId = 1L,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
+                            IsDelete = false,
                             RoleId = 1L,
                             TenantId = 1L,
                             UserId = 1L
@@ -1711,6 +1858,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("image_url");
+
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
 
                     b.Property<bool>("IsImplement")
                         .ValueGeneratedOnAdd()
@@ -1818,6 +1971,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
@@ -1861,6 +2020,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
+
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
@@ -1891,6 +2056,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
+
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
 
                     b.Property<long>("MaintenanceTypeId")
                         .HasColumnType("bigint")
@@ -1962,6 +2133,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDelete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delete");
 
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
@@ -2150,17 +2327,6 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.Navigation("Vehicle");
                 });
 
-            modelBuilder.Entity("TRAMSAPI.Domain.Entities.Role", b =>
-                {
-                    b.HasOne("TRAMSAPI.Domain.Entities.TenantMaster", "Tenant")
-                        .WithMany("Roles")
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Tenant");
-                });
-
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.SalaryConfig", b =>
                 {
                     b.HasOne("TRAMSAPI.Domain.Entities.User", "User")
@@ -2339,8 +2505,6 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.Navigation("AccessPermissionMappings");
 
                     b.Navigation("DriverOperatorDetails");
-
-                    b.Navigation("Roles");
 
                     b.Navigation("UserRoleMappings");
 

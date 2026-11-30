@@ -50,7 +50,8 @@ public class DriverOperatorDetailConfiguration : IEntityTypeConfiguration<Driver
                .IsRequired();
 
         builder.HasIndex(e => new { e.TenantId, e.UserId })
-               .IsUnique();
+               .IsUnique()
+               .HasFilter("is_delete = false");
 
         builder.HasOne(e => e.Tenant)
                .WithMany(t => t.DriverOperatorDetails)

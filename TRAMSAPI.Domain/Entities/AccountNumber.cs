@@ -1,6 +1,8 @@
+using TRAMSAPI.Domain.Common;
+
 namespace TRAMSAPI.Domain.Entities;
 
-public class AccountNumber
+public class AccountNumber : ISoftDeletable
 {
     public long AccountId { get; set; }
     public long TenantId { get; set; }
@@ -11,6 +13,7 @@ public class AccountNumber
     public string IFSC { get; set; } = string.Empty;
     public string BranchName { get; set; } = string.Empty;
     public string MobileNumber { get; set; } = string.Empty;
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long? CreatedBy { get; set; }
 
