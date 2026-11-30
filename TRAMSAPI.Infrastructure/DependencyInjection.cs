@@ -7,6 +7,7 @@ using TRAMSAPI.Infrastructure.Repositories.VehicleMaster;
 using TRAMSAPI.Infrastructure.Persistence.Interceptors;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Infrastructure.Services;
+using TRAMSAPI.Application.Services;
 
 namespace TRAMSAPI.Infrastructure;
 
