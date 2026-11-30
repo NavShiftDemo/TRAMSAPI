@@ -39,6 +39,20 @@ public static class DependencyInjection
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IOtpNotificationService, EmailNotificationService>();
 
+        // Vehicle Master Repositories
+        services.AddScoped<IVehicleCategoryRepository, VehicleCategoryRepository>();
+        services.AddScoped<IVehicleTypeRepository, VehicleTypeRepository>();
+        services.AddScoped<IVehicleBrandRepository, VehicleBrandRepository>();
+        services.AddScoped<IFuelTypeRepository, FuelTypeRepository>();
+        services.AddScoped<IVehicleRepository, VehicleRepository>();
+
+        // Vehicle Master Application Services
+        services.AddScoped<IVehicleCategoryService, VehicleCategoryService>();
+        services.AddScoped<IVehicleTypeService, VehicleTypeService>();
+        services.AddScoped<IVehicleBrandService, VehicleBrandService>();
+        services.AddScoped<IFuelTypeService, FuelTypeService>();
+        services.AddScoped<IVehicleService, VehicleService>();
+
         return services;
     }
 }

@@ -3,10 +3,6 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
-using TRAMSAPI.Application.Interfaces;
-using TRAMSAPI.Application.Services;
 using TRAMSAPI.Infrastructure;
 using TRAMSAPI.Infrastructure.Persistence;
 using TRAMSAPI.Web.Common;
@@ -15,40 +11,11 @@ using TRAMSAPI.Web.Middleware;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllers();
+// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddHttpContextAccessor();
+builder.Services.AddSwaggerGen();
 
-// Swagger with JWT Bearer support
-builder.Services.AddSwaggerGen(c =>
-{
-    c.SwaggerDoc("v1", new OpenApiInfo { Title = "TRAMSAPI", Version = "v1" });
-    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
-    {
-        Name = "Authorization",
-        Type = SecuritySchemeType.Http,
-        Scheme = "Bearer",
-        BearerFormat = "JWT",
-        In = ParameterLocation.Header,
-        Description = "Enter JWT Bearer token only (without Bearer prefix)"
-    });
-    c.AddSecurityRequirement(new OpenApiSecurityRequirement
-    {
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
-            },
-            Array.Empty<string>()
-        }
-    });
-});
-
-// Infrastructure Persistence & Services Dependency Injection
+// Infrastructure Persistence Dependency Injection
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 // Application Services & Context Dependency Injection
@@ -159,22 +126,13 @@ app.UseMiddleware<GlobalExceptionMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "TRAMSAPI Vehicle Master v1");
+    });
 }
 
 app.UseHttpsRedirection();
-
-// 2. Rate Limiting Middleware
-app.UseRateLimiter();
-
-// 3. Authentication Middleware
-app.UseAuthentication();
-
-// 4. Real-time Account Status Validation Middleware (Verifies active user & tenant)
-app.UseMiddleware<ActiveAccountValidationMiddleware>();
-
-// 5. Authorization Middleware
-app.UseAuthorization();
 
 // Health check endpoint to verify database connectivity and seed data
 app.MapGet("/api/health", async (ApplicationDbContext db) =>
