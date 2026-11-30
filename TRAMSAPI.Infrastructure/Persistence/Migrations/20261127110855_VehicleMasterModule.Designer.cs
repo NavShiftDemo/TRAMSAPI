@@ -12,8 +12,8 @@ using TRAMSAPI.Infrastructure.Persistence;
 namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261127095716_InitialCreate")]
-    partial class InitialCreate
+    [Migration("20261127110855_VehicleMasterModule")]
+    partial class VehicleMasterModule
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

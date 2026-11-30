@@ -26,7 +26,8 @@ public class TenantMasterConfiguration : IEntityTypeConfiguration<TenantMaster>
                .IsRequired();
 
         builder.HasIndex(e => e.TenantCode)
-               .IsUnique();
+               .IsUnique()
+               .HasFilter("is_delete = false");
 
         builder.Property(e => e.CompanyEmail)
                .HasColumnName("company_email")

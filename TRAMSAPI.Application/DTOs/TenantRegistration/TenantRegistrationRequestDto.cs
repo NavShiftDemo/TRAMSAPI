@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace TRAMSAPI.Application.DTOs;
+namespace TRAMSAPI.Application.DTOs.TenantRegistration;
 
 public class TenantRegistrationRequestDto
 {
