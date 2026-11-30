@@ -1,9 +1,11 @@
+using TRAMSAPI.Domain.Common;
+
 namespace TRAMSAPI.Domain.Entities;
 
 /// <summary>
 /// Stores additional information required only for driver/operators.
 /// </summary>
-public class DriverOperatorDetail
+public class DriverOperatorDetail : ISoftDeletable
 {
     public long DriverOperatorId { get; set; }
     public long TenantId { get; set; }
@@ -13,6 +15,7 @@ public class DriverOperatorDetail
     public int? ExperienceYears { get; set; }
     public string? Specialization { get; set; }
     public bool IsActive { get; set; } = true;
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long CreatedBy { get; set; }
 

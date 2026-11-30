@@ -26,14 +26,15 @@ public static class UserSeedData
             }
         );
 
-        // 2. Developer Role
+        // 2. Developer Role (Global system role: TenantId = 0)
         modelBuilder.Entity<Role>().HasData(
             new Role
             {
                 RoleId = 1,
-                TenantId = 1,
+                TenantId = 0,
                 RoleName = "Developer",
                 Description = "Developer with system administrative privileges",
+                IsSystemRole = true,
                 IsActive = true,
                 CreatedAt = seedDate
             }
@@ -49,7 +50,7 @@ public static class UserSeedData
                 Email = "admin123@gmail.com",
                 PhoneNo = "0000000000",
                 PasswordHash = AdminPasswordHash,
-                IsSystemUser = true,
+                IsSystemUser = true,    
                 IsActive = true,
                 CreatedAt = seedDate
             }

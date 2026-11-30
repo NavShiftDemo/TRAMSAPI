@@ -1,15 +1,16 @@
-using TRAMSAPI.Domain.Enums;
+using TRAMSAPI.Domain.Common;
 
 namespace TRAMSAPI.Domain.Entities;
 
-public class VehicleType
+public class VehicleType : ISoftDeletable
 {
     public long VehicleTypeId { get; set; }
     public long TenantId { get; set; }
     public long VehicleCategoryId { get; set; }
     public string TypeName { get; set; } = string.Empty;
     public string? Description { get; set; }
-    public VehicleMasterStatus Status { get; set; } = VehicleMasterStatus.Active;
+    public bool IsActive { get; set; } = true;
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long CreatedBy { get; set; }
 

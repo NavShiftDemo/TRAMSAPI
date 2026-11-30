@@ -1,12 +1,15 @@
+using TRAMSAPI.Domain.Common;
+
 namespace TRAMSAPI.Domain.Entities;
 
-public class MaintenanceType
+public class MaintenanceType : ISoftDeletable
 {
     public long MaintenanceTypeId { get; set; }
     public long TenantId { get; set; }
     public string MaintenanceName { get; set; } = string.Empty;
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long CreatedBy { get; set; }
 

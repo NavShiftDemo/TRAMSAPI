@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using TRAMSAPI.Application.Interfaces;
-using TRAMSAPI.Application.Services;
 using TRAMSAPI.Infrastructure.Persistence;
 using TRAMSAPI.Infrastructure.Repositories;
 using TRAMSAPI.Infrastructure.Repositories.VehicleMaster;
+using TRAMSAPI.Infrastructure.Persistence.Interceptors;
+using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Infrastructure.Services;
 
 namespace TRAMSAPI.Infrastructure;
@@ -18,18 +18,24 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection");
 
-        services.AddDbContext<ApplicationDbContext>(options =>
+        services.AddSingleton<SoftDeleteInterceptor>();
+
+        services.AddDbContext<ApplicationDbContext>((sp, options) =>
+        {
             options.UseNpgsql(
                 connectionString,
                 b =>
                 {
                     b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
                     b.MigrationsHistoryTable("tb_trams_ef_migrations_history", "trams");
-                }));
+                });
+            options.AddInterceptors(sp.GetRequiredService<SoftDeleteInterceptor>());
+        });
 
         // Repositories
         services.AddScoped<ITenantRegistrationRepository, TenantRegistrationRepository>();
         services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<IMenuRepository, MenuRepository>();
 
         // Infrastructure Services
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();

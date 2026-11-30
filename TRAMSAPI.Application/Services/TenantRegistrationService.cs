@@ -1,4 +1,4 @@
-using TRAMSAPI.Application.DTOs;
+using TRAMSAPI.Application.DTOs.TenantRegistration;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Domain.Entities;
 
@@ -15,15 +15,30 @@ public class TenantRegistrationService : ITenantRegistrationService
 
     public async Task<bool> RegisterTenantAsync(TenantRegistrationRequestDto request)
     {
+        string companyEmail = request.CompanyEmail.Trim().ToLowerInvariant();
+        string ownerEmail = request.OwnerEmail.Trim().ToLowerInvariant();
+
+        if (await _repository.CompanyEmailExistsAsync(companyEmail))
+        {
+            throw new InvalidOperationException(
+                "This company email is already registered.");
+        }
+
+        if (await _repository.OwnerEmailExistsAsync(ownerEmail))
+        {
+            throw new InvalidOperationException(
+                "This owner email is already registered.");
+        }
+
         var now = DateTime.UtcNow;
 
         // Create tenant
         var tenant = new TenantMaster
         {
-            BusinessName = request.BusinessName,
+            BusinessName = request.BusinessName.Trim(),
             TenantCode = Guid.NewGuid().ToString("N")[..12].ToUpper(),
-            CompanyEmail = request.CompanyEmail,
-            CompanyPhoneNo = request.CompanyPhoneNo,
+            CompanyEmail = companyEmail,
+            CompanyPhoneNo = request.CompanyPhoneNo.Trim(),
             IsActive = true,
             CreatedAt = now
         };
@@ -31,11 +46,11 @@ public class TenantRegistrationService : ITenantRegistrationService
         // Create first owner
         var owner = new User
         {
-            Name = request.OwnerName,
-            Email = request.OwnerEmail,
-            PhoneNo = request.OwnerPhoneNo,
-            AlternatePhoneNo = request.AlternatePhoneNo,
-            Address = request.Address,
+            Name = request.OwnerName.Trim(),
+            Email = ownerEmail,
+            PhoneNo = request.OwnerPhoneNo.Trim(),
+            AlternatePhoneNo = request.AlternatePhoneNo?.Trim() ?? string.Empty,
+            Address = request.Address?.Trim() ?? string.Empty,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
             IsSystemUser = false,
             IsActive = true,
@@ -47,6 +62,7 @@ public class TenantRegistrationService : ITenantRegistrationService
         {
             RoleName = "Owner",
             Description = "Primary owner of the registered business",
+            IsSystemRole = true,
             IsActive = true,
             CreatedAt = now
         };

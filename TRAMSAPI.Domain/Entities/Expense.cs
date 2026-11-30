@@ -1,6 +1,8 @@
+using TRAMSAPI.Domain.Common;
+
 namespace TRAMSAPI.Domain.Entities;
 
-public class Expense
+public class Expense : ISoftDeletable
 {
     public long ExpenseId { get; set; }
     public long TenantId { get; set; }
@@ -15,6 +17,7 @@ public class Expense
     public string? VendorName { get; set; }
     public string? BillNumber { get; set; }
     public string? Description { get; set; }
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long CreatedBy { get; set; }
 

@@ -1,4 +1,6 @@
+
 using Microsoft.AspNetCore.Mvc;
+using TRAMSAPI.Application.DTOs.TenantRegistration;
 using TRAMSAPI.Application.DTOs;
 using TRAMSAPI.Application.Interfaces;
 
@@ -20,19 +22,35 @@ public class TenantRegistrationController : ControllerBase
     public async Task<IActionResult> Register(
         [FromBody] TenantRegistrationRequestDto request)
     {
-        var result = await _registrationService.RegisterTenantAsync(request);
-
-        if (!result)
+        try
         {
-            return BadRequest(new
+            var result = await _registrationService.RegisterTenantAsync(request);
+
+            if (!result)
             {
-                message = "Tenant registration failed."
+                return BadRequest(new ApiResponseDto<object>
+                {
+                    StatusCode = StatusCodes.Status400BadRequest,
+                    Data = null,
+                    Message = "Tenant registration failed."
+                });
+            }
+
+            return Ok(new ApiResponseDto<object>
+            {
+                StatusCode = StatusCodes.Status200OK,
+                Data = null,
+                Message = "Company and owner registered successfully."
             });
         }
-
-        return Ok(new
+        catch (InvalidOperationException ex)
         {
-            message = "Company and owner registered successfully."
-        });
+            return Conflict(new ApiResponseDto<object>
+            {
+                StatusCode = StatusCodes.Status409Conflict,
+                Data = null,
+                Message = ex.Message
+            });
+        }
     }
 }

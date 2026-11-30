@@ -1,13 +1,14 @@
-using TRAMSAPI.Domain.Enums;
+using TRAMSAPI.Domain.Common;
 
 namespace TRAMSAPI.Domain.Entities;
 
-public class FuelType
+public class FuelType : ISoftDeletable
 {
     public long FuelTypeId { get; set; }
     public long TenantId { get; set; }
     public string FuelName { get; set; } = string.Empty;
-    public VehicleMasterStatus Status { get; set; } = VehicleMasterStatus.Active;
+    public bool IsActive { get; set; } = true;
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long CreatedBy { get; set; }
 

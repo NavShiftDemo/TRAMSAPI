@@ -1,4 +1,4 @@
-using TRAMSAPI.Application.DTOs;
+using TRAMSAPI.Application.DTOs.TenantRegistration;
 
 namespace TRAMSAPI.Application.Interfaces;
 
