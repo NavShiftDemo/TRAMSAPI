@@ -49,7 +49,7 @@ public static class UserSeedData
                 Email = "admin123@gmail.com",
                 PhoneNo = "0000000000",
                 PasswordHash = AdminPasswordHash,
-                IsSystemUser = true,
+                IsSystemUser = true,    
                 IsActive = true,
                 CreatedAt = seedDate
             }
