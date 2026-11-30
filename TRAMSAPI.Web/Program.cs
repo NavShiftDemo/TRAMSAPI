@@ -1,8 +1,11 @@
 using System.Text;
 using System.Threading.RateLimiting;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using TRAMSAPI.Application.Interfaces;
+using TRAMSAPI.Application.Services;
 using TRAMSAPI.Infrastructure;
 using TRAMSAPI.Infrastructure.Persistence;
 using TRAMSAPI.Web.Common;
@@ -12,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -21,6 +25,7 @@ builder.Services.AddInfrastructureServices(builder.Configuration);
 // Application Services & Context Dependency Injection
 builder.Services.AddScoped<ITenantRegistrationService, TenantRegistrationService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 // Configure Rate Limiting (Protects Login from brute force attacks)
@@ -133,6 +138,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Health check endpoint to verify database connectivity and seed data
 app.MapGet("/api/health", async (ApplicationDbContext db) =>

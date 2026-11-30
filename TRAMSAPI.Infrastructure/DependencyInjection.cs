@@ -4,6 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Application.Services;
 using TRAMSAPI.Infrastructure.Persistence;
+using TRAMSAPI.Infrastructure.Repositories;
+using TRAMSAPI.Infrastructure.Repositories.VehicleMaster;
+using TRAMSAPI.Infrastructure.Services;
 
 namespace TRAMSAPI.Infrastructure;
 

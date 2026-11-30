@@ -19,11 +19,11 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
             })
             {
                 migrationBuilder.Sql($"""
-                    ALTER TABLE "{tableName}" ALTER COLUMN "is_active" DROP DEFAULT;
-                    ALTER TABLE "{tableName}" ALTER COLUMN "is_active" TYPE integer
+                    ALTER TABLE "trams"."{tableName}" ALTER COLUMN "is_active" DROP DEFAULT;
+                    ALTER TABLE "trams"."{tableName}" ALTER COLUMN "is_active" TYPE integer
                         USING CASE WHEN "is_active" THEN 1 ELSE 0 END;
-                    ALTER TABLE "{tableName}" RENAME COLUMN "is_active" TO "status";
-                    ALTER TABLE "{tableName}" ALTER COLUMN "status" SET DEFAULT 1;
+                    ALTER TABLE "trams"."{tableName}" RENAME COLUMN "is_active" TO "status";
+                    ALTER TABLE "trams"."{tableName}" ALTER COLUMN "status" SET DEFAULT 1;
                     """);
             }
         }
@@ -40,11 +40,11 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
             })
             {
                 migrationBuilder.Sql($"""
-                    ALTER TABLE "{tableName}" ALTER COLUMN "status" DROP DEFAULT;
-                    ALTER TABLE "{tableName}" ALTER COLUMN "status" TYPE boolean
+                    ALTER TABLE "trams"."{tableName}" ALTER COLUMN "status" DROP DEFAULT;
+                    ALTER TABLE "trams"."{tableName}" ALTER COLUMN "status" TYPE boolean
                         USING "status" = 1;
-                    ALTER TABLE "{tableName}" RENAME COLUMN "status" TO "is_active";
-                    ALTER TABLE "{tableName}" ALTER COLUMN "is_active" SET DEFAULT TRUE;
+                    ALTER TABLE "trams"."{tableName}" RENAME COLUMN "status" TO "is_active";
+                    ALTER TABLE "trams"."{tableName}" ALTER COLUMN "is_active" SET DEFAULT TRUE;
                     """);
             }
         }
