@@ -62,6 +62,7 @@ public class TenantRegistrationService : ITenantRegistrationService
         {
             RoleName = "Owner",
             Description = "Primary owner of the registered business",
+            IsSystemRole = true,
             IsActive = true,
             CreatedAt = now
         };

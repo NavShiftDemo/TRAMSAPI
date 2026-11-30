@@ -28,6 +28,10 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
                .HasColumnName("description")
                .HasMaxLength(255);
 
+        builder.Property(e => e.IsSystemRole)
+               .HasColumnName("is_system_role")
+               .HasDefaultValue(false);
+
         builder.Property(e => e.IsActive)
                .HasColumnName("is_active")
                .HasDefaultValue(true);
@@ -39,12 +43,9 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.Property(e => e.CreatedBy)
                .HasColumnName("created_by");
 
+        // Partial unique index so soft-deleted roles do not block re-creating the same role name
         builder.HasIndex(e => new { e.TenantId, e.RoleName })
-               .IsUnique();
-
-        builder.HasOne(e => e.Tenant)
-               .WithMany(t => t.Roles)
-               .HasForeignKey(e => e.TenantId)
-               .OnDelete(DeleteBehavior.Restrict);
+               .IsUnique()
+               .HasFilter("is_delete = false");
     }
 }

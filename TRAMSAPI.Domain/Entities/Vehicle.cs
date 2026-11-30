@@ -1,8 +1,9 @@
+using TRAMSAPI.Domain.Common;
 using TRAMSAPI.Domain.Enums;
 
 namespace TRAMSAPI.Domain.Entities;
 
-public class Vehicle
+public class Vehicle : ISoftDeletable
 {
     public long VehicleId { get; set; }
     public long TenantId { get; set; }
@@ -21,6 +22,7 @@ public class Vehicle
     public Status VehicleStatus { get; set; }  // Available, Assigned, Maintenance, Inactive
     public string? ImageUrl { get; set; }
     public string? Description { get; set; }
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long CreatedBy { get; set; }
     public DateTime? UpdatedAt { get; set; }

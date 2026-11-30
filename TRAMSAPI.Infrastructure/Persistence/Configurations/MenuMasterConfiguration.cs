@@ -26,7 +26,8 @@ public class MenuMasterConfiguration : IEntityTypeConfiguration<MenuMaster>
                .IsRequired();
 
         builder.HasIndex(e => e.MenuKey)
-               .IsUnique();
+               .IsUnique()
+               .HasFilter("is_delete = false");
 
         builder.Property(e => e.IsActive)
                .HasColumnName("is_active")

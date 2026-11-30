@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TRAMSAPI.Infrastructure.Persistence;
+using TRAMSAPI.Infrastructure.Persistence.Interceptors;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Infrastructure.Repositories;
 using TRAMSAPI.Infrastructure.Services;
@@ -16,14 +17,19 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection");
 
-        services.AddDbContext<ApplicationDbContext>(options =>
+        services.AddSingleton<SoftDeleteInterceptor>();
+
+        services.AddDbContext<ApplicationDbContext>((sp, options) =>
+        {
             options.UseNpgsql(
                 connectionString,
                 b =>
                 {
                     b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
                     b.MigrationsHistoryTable("tb_trams_ef_migrations_history", "trams");
-                }));
+                });
+            options.AddInterceptors(sp.GetRequiredService<SoftDeleteInterceptor>());
+        });
 
         // Repositories
         services.AddScoped<ITenantRegistrationRepository, TenantRegistrationRepository>();
@@ -33,6 +39,20 @@ public static class DependencyInjection
         // Infrastructure Services
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IOtpNotificationService, EmailNotificationService>();
+
+        // Vehicle Master Repositories
+        services.AddScoped<IVehicleCategoryRepository, VehicleCategoryRepository>();
+        services.AddScoped<IVehicleTypeRepository, VehicleTypeRepository>();
+        services.AddScoped<IVehicleBrandRepository, VehicleBrandRepository>();
+        services.AddScoped<IFuelTypeRepository, FuelTypeRepository>();
+        services.AddScoped<IVehicleRepository, VehicleRepository>();
+
+        // Vehicle Master Application Services
+        services.AddScoped<IVehicleCategoryService, VehicleCategoryService>();
+        services.AddScoped<IVehicleTypeService, VehicleTypeService>();
+        services.AddScoped<IVehicleBrandService, VehicleBrandService>();
+        services.AddScoped<IFuelTypeService, FuelTypeService>();
+        services.AddScoped<IVehicleService, VehicleService>();
 
         return services;
     }
