@@ -12,7 +12,7 @@ using TRAMSAPI.Infrastructure.Persistence;
 namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261127095716_InitialCreate")]
+    [Migration("20261130092340_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -20,6 +20,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("trams")
                 .HasAnnotation("ProductVersion", "10.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -74,7 +75,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("tb_trams_access_permission_mapping", (string)null);
+                    b.ToTable("tb_trams_access_permission_mapping", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.AccountNumber", b =>
@@ -140,7 +141,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("tb_trams_account_number", (string)null);
+                    b.ToTable("tb_trams_account_number", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.ActionMaster", b =>
@@ -179,7 +180,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("ActionId");
 
-                    b.ToTable("tb_trams_action_master", (string)null);
+                    b.ToTable("tb_trams_action_master", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.AdditionalJob", b =>
@@ -228,7 +229,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("JobId");
 
-                    b.ToTable("tb_trams_additional_job", (string)null);
+                    b.ToTable("tb_trams_additional_job", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.AmountTally", b =>
@@ -272,7 +273,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("tb_trams_amount_tally", (string)null);
+                    b.ToTable("tb_trams_amount_tally", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.DataAudit", b =>
@@ -327,7 +328,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("DataAuditId");
 
-                    b.ToTable("tb_trams_data_audit", (string)null);
+                    b.ToTable("tb_trams_data_audit", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.DriverOperatorDetail", b =>
@@ -387,7 +388,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "UserId")
                         .IsUnique();
 
-                    b.ToTable("tb_trams_driver_operator_detail", (string)null);
+                    b.ToTable("tb_trams_driver_operator_detail", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.ErrorLog", b =>
@@ -444,7 +445,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("ErrorLogId");
 
-                    b.ToTable("tb_trams_error_log", (string)null);
+                    b.ToTable("tb_trams_error_log", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.Expense", b =>
@@ -529,7 +530,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("VehicleMaintenanceRecordId");
 
-                    b.ToTable("tb_trams_expense", (string)null);
+                    b.ToTable("tb_trams_expense", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.ExpenseCategory", b =>
@@ -572,7 +573,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("ExpenseCategoryId");
 
-                    b.ToTable("tb_trams_expense_category", (string)null);
+                    b.ToTable("tb_trams_expense_category", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.FuelType", b =>
@@ -610,7 +611,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("FuelTypeId");
 
-                    b.ToTable("tb_trams_fuel_type", (string)null);
+                    b.ToTable("tb_trams_fuel_type", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.ImplementAsset", b =>
@@ -669,7 +670,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("ImplementAssetId");
 
-                    b.ToTable("tb_trams_implement_asset", (string)null);
+                    b.ToTable("tb_trams_implement_asset", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.ImplementationMaster", b =>
@@ -716,7 +717,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("ImplementationMasterId");
 
-                    b.ToTable("tb_trams_implementation_master", (string)null);
+                    b.ToTable("tb_trams_implementation_master", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.Job", b =>
@@ -788,7 +789,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("VehicleId");
 
-                    b.ToTable("tb_trams_job", (string)null);
+                    b.ToTable("tb_trams_job", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.JobPayment", b =>
@@ -845,7 +846,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("JobPaymentId");
 
-                    b.ToTable("tb_trams_job_payment", (string)null);
+                    b.ToTable("tb_trams_job_payment", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.MaintenanceType", b =>
@@ -888,7 +889,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("MaintenanceTypeId");
 
-                    b.ToTable("tb_trams_maintenance_type", (string)null);
+                    b.ToTable("tb_trams_maintenance_type", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.MenuActionMapping", b =>
@@ -928,7 +929,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("MenuId");
 
-                    b.ToTable("tb_trams_menu_action_mapping", (string)null);
+                    b.ToTable("tb_trams_menu_action_mapping", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.MenuMaster", b =>
@@ -971,7 +972,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasIndex("MenuKey")
                         .IsUnique();
 
-                    b.ToTable("tb_trams_menu_master", (string)null);
+                    b.ToTable("tb_trams_menu_master", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.RateCard", b =>
@@ -1038,7 +1039,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("VehicleId");
 
-                    b.ToTable("tb_trams_rate_card", (string)null);
+                    b.ToTable("tb_trams_rate_card", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.Role", b =>
@@ -1084,7 +1085,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "RoleName")
                         .IsUnique();
 
-                    b.ToTable("tb_trams_role", (string)null);
+                    b.ToTable("tb_trams_role", "trams");
 
                     b.HasData(
                         new
@@ -1135,7 +1136,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("tb_trams_salary_config", (string)null);
+                    b.ToTable("tb_trams_salary_config", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.TableList", b =>
@@ -1159,7 +1160,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("TableListId");
 
-                    b.ToTable("tb_trams_table_list", (string)null);
+                    b.ToTable("tb_trams_table_list", "trams");
 
                     b.HasData(
                         new
@@ -1414,7 +1415,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantCode")
                         .IsUnique();
 
-                    b.ToTable("tb_trams_tenant_master", (string)null);
+                    b.ToTable("tb_trams_tenant_master", "trams");
 
                     b.HasData(
                         new
@@ -1515,7 +1516,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("tb_trams_user", (string)null);
+                    b.ToTable("tb_trams_user", "trams");
 
                     b.HasData(
                         new
@@ -1573,7 +1574,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("tb_trams_user_login_history", (string)null);
+                    b.ToTable("tb_trams_user_login_history", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.UserOtpVerification", b =>
@@ -1619,7 +1620,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("tb_trams_user_otp_verification", (string)null);
+                    b.ToTable("tb_trams_user_otp_verification", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.UserRoleMapping", b =>
@@ -1665,7 +1666,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("tb_trams_user_role_mapping", (string)null);
+                    b.ToTable("tb_trams_user_role_mapping", "trams");
 
                     b.HasData(
                         new
@@ -1783,7 +1784,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("VehicleTypeId");
 
-                    b.ToTable("tb_trams_vehicle", (string)null);
+                    b.ToTable("tb_trams_vehicle", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.VehicleBrand", b =>
@@ -1826,7 +1827,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("VehicleBrandId");
 
-                    b.ToTable("tb_trams_vehicle_brand", (string)null);
+                    b.ToTable("tb_trams_vehicle_brand", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.VehicleCategory", b =>
@@ -1869,7 +1870,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("VehicleCategoryId");
 
-                    b.ToTable("tb_trams_vehicle_category", (string)null);
+                    b.ToTable("tb_trams_vehicle_category", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.VehicleMaintenanceRecord", b =>
@@ -1934,7 +1935,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("VehicleId");
 
-                    b.ToTable("tb_trams_vehicle_maintenance_record", (string)null);
+                    b.ToTable("tb_trams_vehicle_maintenance_record", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.VehicleType", b =>
@@ -1983,7 +1984,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("VehicleCategoryId");
 
-                    b.ToTable("tb_trams_vehicle_type", (string)null);
+                    b.ToTable("tb_trams_vehicle_type", "trams");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.AccessPermissionMapping", b =>

@@ -4,18 +4,33 @@ using Microsoft.Extensions.DependencyInjection;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Application.Services;
 using TRAMSAPI.Infrastructure.Persistence;
-using TRAMSAPI.Infrastructure.Repositories.VehicleMaster;
 
 namespace TRAMSAPI.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddInfrastructureServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection");
 
         services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseNpgsql(connectionString, b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
+            options.UseNpgsql(
+                connectionString,
+                b =>
+                {
+                    b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
+                    b.MigrationsHistoryTable("tb_trams_ef_migrations_history", "trams");
+                }));
+
+        // Repositories
+        services.AddScoped<ITenantRegistrationRepository, TenantRegistrationRepository>();
+        services.AddScoped<IAuthRepository, AuthRepository>();
+
+        // Infrastructure Services
+        services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+        services.AddScoped<IOtpNotificationService, EmailNotificationService>();
 
         // Vehicle Master Repositories
         services.AddScoped<IVehicleCategoryRepository, VehicleCategoryRepository>();
