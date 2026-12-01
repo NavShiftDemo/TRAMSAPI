@@ -1,7 +1,6 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Any;
@@ -33,13 +32,26 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new DateOnlyJsonConverter());
 });
 
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        policy.AllowAnyOrigin()
-              .AllowAnyHeader()
-              .AllowAnyMethod();
+        if (allowedOrigins is { Length: > 0 } && !allowedOrigins.Contains("*"))
+        {
+            policy.WithOrigins(allowedOrigins);
+        }
+        else
+        {
+            policy.SetIsOriginAllowed(_ => true);
+        }
+
+        policy.AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials()
+              .WithExposedHeaders("Content-Disposition")
+              .SetPreflightMaxAge(TimeSpan.FromHours(1));
     });
 });
 
@@ -189,7 +201,11 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
-// 1. Global Exception Middleware (at the very top to catch any unhandled crash)
+// 1. CORS must run before HTTPS redirection, exception handling, rate limiting, and auth
+//    so preflight (OPTIONS) and error responses always carry CORS headers.
+app.UseCors("AllowAll");
+
+// 2. Global Exception Middleware
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
 // Configure the HTTP request pipeline.
@@ -206,12 +222,10 @@ else
     app.UseHttpsRedirection();
 }
 
-app.UseCors("AllowAll");
-
-// 2. Rate Limiting Middleware
+// 3. Rate Limiting Middleware
 app.UseRateLimiter();
 
-// 3. Authentication Middleware
+// 4. Authentication & Authorization Middleware
 app.UseAuthentication();
 app.UseAuthorization();
 
