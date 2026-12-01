@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using TRAMSAPI.Application.DTOs;
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.TenantRegistration;
 using TRAMSAPI.Application.Interfaces;
 
