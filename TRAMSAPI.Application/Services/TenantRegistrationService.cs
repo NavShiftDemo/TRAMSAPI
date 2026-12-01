@@ -1,3 +1,5 @@
+
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.TenantRegistration;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Domain.Entities;
@@ -8,31 +10,34 @@ public class TenantRegistrationService : ITenantRegistrationService
 {
     private readonly ITenantRegistrationRepository _repository;
 
-    public TenantRegistrationService(ITenantRegistrationRepository repository)
+    public TenantRegistrationService(
+        ITenantRegistrationRepository repository)
     {
         _repository = repository;
     }
 
-    public async Task<bool> RegisterTenantAsync(TenantRegistrationRequestDto request)
+    public async Task<ServiceResult<bool>> RegisterTenantAsync(
+        TenantRegistrationRequestDto request)
     {
         string companyEmail = request.CompanyEmail.Trim().ToLowerInvariant();
         string ownerEmail = request.OwnerEmail.Trim().ToLowerInvariant();
 
         if (await _repository.CompanyEmailExistsAsync(companyEmail))
         {
-            throw new InvalidOperationException(
+            return ServiceResult<bool>.Fail(
+                ServiceErrorType.Conflict,
                 "This company email is already registered.");
         }
 
         if (await _repository.OwnerEmailExistsAsync(ownerEmail))
         {
-            throw new InvalidOperationException(
+            return ServiceResult<bool>.Fail(
+                ServiceErrorType.Conflict,
                 "This owner email is already registered.");
         }
 
         var now = DateTime.UtcNow;
 
-        // Create tenant
         var tenant = new TenantMaster
         {
             BusinessName = request.BusinessName.Trim(),
@@ -43,7 +48,6 @@ public class TenantRegistrationService : ITenantRegistrationService
             CreatedAt = now
         };
 
-        // Create first owner
         var owner = new User
         {
             Name = request.OwnerName.Trim(),
@@ -57,7 +61,6 @@ public class TenantRegistrationService : ITenantRegistrationService
             CreatedAt = now
         };
 
-        // Create tenant-specific Owner role
         var ownerRole = new Role
         {
             RoleName = "Owner",
@@ -67,7 +70,6 @@ public class TenantRegistrationService : ITenantRegistrationService
             CreatedAt = now
         };
 
-        // Link owner to Owner role
         var userRoleMapping = new UserRoleMapping
         {
             IsActive = true,
@@ -78,9 +80,10 @@ public class TenantRegistrationService : ITenantRegistrationService
             tenant,
             owner,
             ownerRole,
-            userRoleMapping
-        );
+            userRoleMapping);
 
-        return true;
+        return ServiceResult<bool>.Ok(
+            true,
+            "Company and owner registered successfully.");
     }
 }

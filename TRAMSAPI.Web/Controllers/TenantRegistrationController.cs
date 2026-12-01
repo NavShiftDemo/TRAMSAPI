@@ -1,7 +1,7 @@
 
 using Microsoft.AspNetCore.Mvc;
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.TenantRegistration;
-using TRAMSAPI.Application.DTOs;
 using TRAMSAPI.Application.Interfaces;
 
 namespace TRAMSAPI.Web.Controllers;
@@ -22,35 +22,33 @@ public class TenantRegistrationController : ControllerBase
     public async Task<IActionResult> Register(
         [FromBody] TenantRegistrationRequestDto request)
     {
-        try
-        {
-            var result = await _registrationService.RegisterTenantAsync(request);
+        var result = await _registrationService.RegisterTenantAsync(request);
 
-            if (!result)
-            {
-                return BadRequest(new ApiResponseDto<object>
-                {
-                    StatusCode = StatusCodes.Status400BadRequest,
-                    Data = null,
-                    Message = "Tenant registration failed."
-                });
-            }
-
-            return Ok(new ApiResponseDto<object>
-            {
-                StatusCode = StatusCodes.Status200OK,
-                Data = null,
-                Message = "Company and owner registered successfully."
-            });
-        }
-        catch (InvalidOperationException ex)
+        if (!result.Success)
         {
-            return Conflict(new ApiResponseDto<object>
+            return result.ErrorType switch
             {
-                StatusCode = StatusCodes.Status409Conflict,
-                Data = null,
-                Message = ex.Message
-            });
+                ServiceErrorType.Validation =>
+                    BadRequest(ApiResponse<bool>.Fail(result.Message)),
+
+                ServiceErrorType.Conflict =>
+                    Conflict(ApiResponse<bool>.Fail(result.Message)),
+
+                ServiceErrorType.Unauthorized =>
+                    Unauthorized(ApiResponse<bool>.Fail(result.Message)),
+
+                ServiceErrorType.NotFound =>
+                    NotFound(ApiResponse<bool>.Fail(result.Message)),
+
+                _ =>
+                    StatusCode(
+                        StatusCodes.Status500InternalServerError,
+                        ApiResponse<bool>.Fail(result.Message))
+            };
         }
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            ApiResponse<bool>.Ok(result.Data!, result.Message));
     }
 }
