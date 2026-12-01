@@ -1,15 +1,22 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TRAMSAPI.Application.DTOs.MaintenanceTypes;
 using TRAMSAPI.Application.Interfaces;
+using TRAMSAPI.Web.Common;
 
-namespace TRAMSAPI.Web.Controllers;
+namespace TRAMSAPI.Web.Controllers.Maintenance;
 
+[ApiController]
+[Authorize]
 [Route("api/maintenance-types")]
-public class MaintenanceTypesController : BaseApiController
+public class MaintenanceTypesController : ApiControllerBase
 {
     private readonly IMaintenanceTypeService _maintenanceTypeService;
 
-    public MaintenanceTypesController(IMaintenanceTypeService maintenanceTypeService)
+    public MaintenanceTypesController(
+        IMaintenanceTypeService maintenanceTypeService,
+        ICurrentUser currentUser)
+        : base(currentUser)
     {
         _maintenanceTypeService = maintenanceTypeService;
     }
@@ -20,7 +27,10 @@ public class MaintenanceTypesController : BaseApiController
         [FromQuery] bool? isActive,
         CancellationToken cancellationToken)
     {
-        var result = await _maintenanceTypeService.GetAllAsync(tenantId, isActive, cancellationToken);
+        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+            return error!;
+
+        var result = await _maintenanceTypeService.GetAllAsync(resolvedTenantId, isActive, cancellationToken);
         return FromServiceResult(result);
     }
 
@@ -30,6 +40,9 @@ public class MaintenanceTypesController : BaseApiController
         CancellationToken cancellationToken)
     {
         var result = await _maintenanceTypeService.GetByIdAsync(id, cancellationToken);
+        if (result.Response.Data != null && !TryResolveTenantId(result.Response.Data.TenantId, out _, out var error))
+            return error!;
+
         return FromServiceResult(result);
     }
 
@@ -38,6 +51,12 @@ public class MaintenanceTypesController : BaseApiController
         [FromBody] CreateMaintenanceTypeRequest request,
         CancellationToken cancellationToken)
     {
+        if (!TryResolveTenantAndUser(request.TenantId, out var resolvedTenantId, out var resolvedUserId, out var error))
+            return error!;
+
+        request.TenantId = resolvedTenantId;
+        request.CreatedBy = resolvedUserId;
+
         var result = await _maintenanceTypeService.CreateAsync(request, cancellationToken);
         return CreatedFromServiceResult(
             result,
@@ -51,6 +70,10 @@ public class MaintenanceTypesController : BaseApiController
         [FromBody] UpdateMaintenanceTypeRequest request,
         CancellationToken cancellationToken)
     {
+        var existing = await _maintenanceTypeService.GetByIdAsync(id, cancellationToken);
+        if (existing.Response.Data != null && !TryResolveTenantId(existing.Response.Data.TenantId, out _, out var error))
+            return error!;
+
         var result = await _maintenanceTypeService.UpdateAsync(id, request, cancellationToken);
         return FromServiceResult(result);
     }
@@ -60,6 +83,10 @@ public class MaintenanceTypesController : BaseApiController
         long id,
         CancellationToken cancellationToken)
     {
+        var existing = await _maintenanceTypeService.GetByIdAsync(id, cancellationToken);
+        if (existing.Response.Data != null && !TryResolveTenantId(existing.Response.Data.TenantId, out _, out var error))
+            return error!;
+
         var result = await _maintenanceTypeService.DeleteAsync(id, cancellationToken);
         return FromServiceResult(result);
     }

@@ -1,13 +1,14 @@
-
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using TRAMSAPI.Application.DTOs.TenantRegistration;
 using TRAMSAPI.Application.DTOs;
+using TRAMSAPI.Application.DTOs.TenantRegistration;
 using TRAMSAPI.Application.Interfaces;
 
-namespace TRAMSAPI.Web.Controllers;
+namespace TRAMSAPI.Web.Controllers.Auth;
 
 [ApiController]
 [Route("api/tenant-registration")]
+[AllowAnonymous]
 public class TenantRegistrationController : ControllerBase
 {
     private readonly ITenantRegistrationService _registrationService;

@@ -22,27 +22,42 @@ public class GlobalExceptionMiddleware
         }
         catch (Exception ex)
         {
-            var traceId = context.TraceIdentifier;
-            _logger.LogError(ex, ">>> [UNHANDLED EXCEPTION] TraceId: {TraceId} | Error: {Message}", traceId, ex.Message);
-
-            await HandleExceptionAsync(context, traceId);
+            await HandleExceptionAsync(context, ex);
         }
     }
 
-    private static Task HandleExceptionAsync(HttpContext context, string traceId)
+    private Task HandleExceptionAsync(HttpContext context, Exception ex)
     {
         context.Response.ContentType = "application/json";
-        context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
 
-        var errorResponse = new
+        var statusCode = ex switch
         {
-            statusCode = 500,
-            error = "InternalServerError",
-            message = "An unexpected error occurred while processing your request. Please contact support.",
-            traceId = traceId
+            ArgumentException => HttpStatusCode.BadRequest,
+            UnauthorizedAccessException => HttpStatusCode.Forbidden,
+            KeyNotFoundException => HttpStatusCode.NotFound,
+            InvalidOperationException => HttpStatusCode.Conflict,
+            _ => HttpStatusCode.InternalServerError
         };
 
-        var json = JsonSerializer.Serialize(errorResponse);
-        return context.Response.WriteAsync(json);
+        context.Response.StatusCode = (int)statusCode;
+
+        if (statusCode == HttpStatusCode.InternalServerError)
+        {
+            var traceId = context.TraceIdentifier;
+            _logger.LogError(ex, ">>> [UNHANDLED EXCEPTION] TraceId: {TraceId} | Error: {Message}", traceId, ex.Message);
+
+            var errorResponse = new
+            {
+                statusCode = 500,
+                error = "InternalServerError",
+                message = "An unexpected error occurred while processing your request. Please contact support.",
+                traceId
+            };
+
+            return context.Response.WriteAsync(JsonSerializer.Serialize(errorResponse));
+        }
+
+        _logger.LogWarning(">>> [REQUEST EXCEPTION] Status {StatusCode} | Error: {Message}", (int)statusCode, ex.Message);
+        return context.Response.WriteAsync(JsonSerializer.Serialize(new { message = ex.Message }));
     }
 }
