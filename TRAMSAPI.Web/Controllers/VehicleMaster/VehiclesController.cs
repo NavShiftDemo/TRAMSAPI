@@ -1,17 +1,21 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TRAMSAPI.Application.DTOs;
 using TRAMSAPI.Application.Interfaces;
+using TRAMSAPI.Web.Common;
 
 namespace TRAMSAPI.Web.Controllers.VehicleMaster;
 
 [ApiController]
 [Route("api/vehicle-master/vehicles")]
 [Produces("application/json")]
-public class VehiclesController : ControllerBase
+[Authorize]
+public class VehiclesController : ApiControllerBase
 {
     private readonly IVehicleService _service;
 
-    public VehiclesController(IVehicleService service)
+    public VehiclesController(IVehicleService service, ICurrentUser currentUser)
+        : base(currentUser)
     {
         _service = service;
     }
@@ -22,32 +26,26 @@ public class VehiclesController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateVehicleDto dto)
     {
-        try
-        {
-            var result = await _service.CreateAsync(dto);
-            return CreatedAtAction(nameof(GetById), new { id = result.VehicleId, tenantId = result.TenantId }, result);
-        }
-        catch (Exception ex) when (
-            ex is ArgumentException ||
-            ex is KeyNotFoundException ||
-            ex is InvalidOperationException)
-        {
-            if (ex is ArgumentException)
-                return BadRequest(new { message = ex.Message });
-            if (ex is KeyNotFoundException)
-                return NotFound(new { message = ex.Message });
+        if (!TryResolveTenantAndUser(dto.TenantId, out var resolvedTenantId, out var resolvedUserId, out var error))
+            return error!;
 
-            return Conflict(new { message = ex.Message });
-        }
+        dto.TenantId = resolvedTenantId;
+        dto.CreatedBy = resolvedUserId;
+
+        var result = await _service.CreateAsync(dto);
+        return CreatedAtAction(nameof(GetById), new { id = result.VehicleId, tenantId = result.TenantId }, result);
     }
 
     /// <summary>
     /// Get all vehicles for a tenant
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] long tenantId)
+    public async Task<IActionResult> GetAll([FromQuery] long? tenantId = null)
     {
-        var result = await _service.GetAllAsync(tenantId);
+        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+            return error!;
+
+        var result = await _service.GetAllAsync(resolvedTenantId);
         return Ok(result);
     }
 
@@ -55,9 +53,12 @@ public class VehiclesController : ControllerBase
     /// Get a vehicle by ID
     /// </summary>
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(long id, [FromQuery] long tenantId)
+    public async Task<IActionResult> GetById(long id, [FromQuery] long? tenantId = null)
     {
-        var result = await _service.GetByIdAsync(id, tenantId);
+        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+            return error!;
+
+        var result = await _service.GetByIdAsync(id, resolvedTenantId);
         if (result == null)
             return NotFound(new { message = $"Vehicle with ID {id} not found." });
 
@@ -68,41 +69,27 @@ public class VehiclesController : ControllerBase
     /// Update a vehicle
     /// </summary>
     [HttpPut("{id}")]
-    public async Task<IActionResult> Update(long id, [FromQuery] long tenantId, [FromBody] UpdateVehicleDto dto)
+    public async Task<IActionResult> Update(long id, [FromQuery] long? tenantId, [FromBody] UpdateVehicleDto dto)
     {
-        try
-        {
-            var result = await _service.UpdateAsync(id, tenantId, dto);
-            return Ok(result);
-        }
-        catch (Exception ex) when (
-            ex is ArgumentException ||
-            ex is KeyNotFoundException ||
-            ex is InvalidOperationException)
-        {
-            if (ex is ArgumentException)
-                return BadRequest(new { message = ex.Message });
-            if (ex is KeyNotFoundException)
-                return NotFound(new { message = ex.Message });
+        if (!TryResolveTenantAndUser(tenantId, out var resolvedTenantId, out var resolvedUserId, out var error))
+            return error!;
 
-            return Conflict(new { message = ex.Message });
-        }
+        dto.UpdatedBy = resolvedUserId;
+
+        var result = await _service.UpdateAsync(id, resolvedTenantId, dto);
+        return Ok(result);
     }
 
     /// <summary>
     /// Delete (deactivate) a vehicle
     /// </summary>
     [HttpDelete("{id}")]
-    public async Task<IActionResult> Delete(long id, [FromQuery] long tenantId)
+    public async Task<IActionResult> Delete(long id, [FromQuery] long? tenantId = null)
     {
-        try
-        {
-            await _service.DeleteAsync(id, tenantId);
-            return NoContent();
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
-        }
+        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+            return error!;
+
+        await _service.DeleteAsync(id, resolvedTenantId);
+        return NoContent();
     }
 }
