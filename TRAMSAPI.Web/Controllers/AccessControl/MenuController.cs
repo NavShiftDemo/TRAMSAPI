@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using TRAMSAPI.Application.DTOs;
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Menu;
 using TRAMSAPI.Application.Interfaces;
 
@@ -21,29 +21,21 @@ public class MenuController : ControllerBase
     // Create menu - Developer only
     [HttpPost]
     [Authorize(Roles = "Developer")]
-    public async Task<IActionResult> CreateMenu(CreateMenuRequestDto request)
+    public async Task<IActionResult> CreateMenu(
+        CreateMenuRequestDto request)
     {
-        try
-        {
-            var result = await _menuService.CreateMenuAsync(request);
+        var result = await _menuService.CreateMenuAsync(request);
 
-            return StatusCode(StatusCodes.Status201Created,
-                new ApiResponseDto<MenuResponseDto>
-                {
-                    StatusCode = StatusCodes.Status201Created,
-                    Data = result,
-                    Message = "Menu created successfully."
-                });
-        }
-        catch (InvalidOperationException ex)
+        if (!result.Success)
         {
-            return Conflict(new ApiResponseDto<object>
-            {
-                StatusCode = StatusCodes.Status409Conflict,
-                Data = null,
-                Message = ex.Message
-            });
+            return MapErrorResponse<MenuResponseDto>(result);
         }
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            ApiResponse<MenuResponseDto>.Ok(
+                result.Data!,
+                result.Message));
     }
 
     // Get all menus - Any authenticated user
@@ -52,12 +44,14 @@ public class MenuController : ControllerBase
     {
         var result = await _menuService.GetAllMenusAsync();
 
-        return Ok(new ApiResponseDto<List<MenuResponseDto>>
+        if (!result.Success)
         {
-            StatusCode = StatusCodes.Status200OK,
-            Data = result,
-            Message = "Menus retrieved successfully."
-        });
+            return MapErrorResponse<List<MenuResponseDto>>(result);
+        }
+
+        return Ok(ApiResponse<List<MenuResponseDto>>.Ok(
+            result.Data!,
+            result.Message));
     }
 
     // Get menu by ID - Any authenticated user
@@ -66,88 +60,69 @@ public class MenuController : ControllerBase
     {
         var result = await _menuService.GetMenuByIdAsync(id);
 
-        if (result == null)
+        if (!result.Success)
         {
-            return NotFound(new ApiResponseDto<object>
-            {
-                StatusCode = StatusCodes.Status404NotFound,
-                Data = null,
-                Message = "Menu not found."
-            });
+            return MapErrorResponse<MenuResponseDto>(result);
         }
 
-        return Ok(new ApiResponseDto<MenuResponseDto>
-        {
-            StatusCode = StatusCodes.Status200OK,
-            Data = result,
-            Message = "Menu retrieved successfully."
-        });
+        return Ok(ApiResponse<MenuResponseDto>.Ok(
+            result.Data!,
+            result.Message));
     }
 
     // Update menu - Developer only
     [HttpPut("{id:long}")]
     [Authorize(Roles = "Developer")]
     public async Task<IActionResult> UpdateMenu(
-        long id, UpdateMenuRequestDto request)
+        long id,
+        UpdateMenuRequestDto request)
     {
-        try
-        {
-            var result = await _menuService.UpdateMenuAsync(id, request);
+        var result = await _menuService.UpdateMenuAsync(id, request);
 
-            if (result == null)
-            {
-                return NotFound(new ApiResponseDto<object>
-                {
-                    StatusCode = StatusCodes.Status404NotFound,
-                    Data = null,
-                    Message = "Menu not found."
-                });
-            }
-
-            return Ok(new ApiResponseDto<MenuResponseDto>
-            {
-                StatusCode = StatusCodes.Status200OK,
-                Data = result,
-                Message = "Menu updated successfully."
-            });
-        }
-        catch (InvalidOperationException ex)
+        if (!result.Success)
         {
-            return Conflict(new ApiResponseDto<object>
-            {
-                StatusCode = StatusCodes.Status409Conflict,
-                Data = null,
-                Message = ex.Message
-            });
+            return MapErrorResponse<MenuResponseDto>(result);
         }
+
+        return Ok(ApiResponse<MenuResponseDto>.Ok(
+            result.Data!,
+            result.Message));
     }
 
     // Activate / Deactivate menu - Developer only
     [HttpPatch("{id:long}/status")]
     [Authorize(Roles = "Developer")]
     public async Task<IActionResult> UpdateMenuStatus(
-        long id, UpdateMenuStatusRequestDto request)
+        long id,
+        UpdateMenuStatusRequestDto request)
     {
         var result = await _menuService.UpdateMenuStatusAsync(
-            id, request.IsActive);
+            id,
+            request.IsActive);
 
-        if (!result)
+        if (!result.Success)
         {
-            return NotFound(new ApiResponseDto<object>
-            {
-                StatusCode = StatusCodes.Status404NotFound,
-                Data = null,
-                Message = "Menu not found."
-            });
+            return MapErrorResponse<bool>(result);
         }
 
-        return Ok(new ApiResponseDto<object>
+        return Ok(ApiResponse<bool>.Ok(
+            result.Data!,
+            result.Message));
+    }
+
+    private IActionResult MapErrorResponse<T>(ServiceResult<T> result)
+    {
+        var response = ApiResponse<T>.Fail(result.Message);
+
+        return result.ErrorType switch
         {
-            StatusCode = StatusCodes.Status200OK,
-            Data = null,
-            Message = request.IsActive
-                ? "Menu activated successfully."
-                : "Menu deactivated successfully."
-        });
+            ServiceErrorType.Validation => BadRequest(response),
+            ServiceErrorType.NotFound => NotFound(response),
+            ServiceErrorType.Conflict => Conflict(response),
+            ServiceErrorType.Unauthorized => Unauthorized(response),
+            _ => StatusCode(
+                StatusCodes.Status500InternalServerError,
+                response)
+        };
     }
 }
