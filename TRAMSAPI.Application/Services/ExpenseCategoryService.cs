@@ -87,7 +87,7 @@ public class ExpenseCategoryService : IExpenseCategoryService
                 TenantId = tenantId,
                 CategoryName = categoryName,
                 Description = NormalizeOptionalText(request.Description),
-                IsActive = request.IsActive,
+                IsActive = true,
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = _currentUser.UserId.Value
             };

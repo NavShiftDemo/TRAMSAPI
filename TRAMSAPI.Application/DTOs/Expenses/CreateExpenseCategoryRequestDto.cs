@@ -10,6 +10,4 @@ public class CreateExpenseCategoryRequestDto
 
     [StringLength(255, ErrorMessage = "Description cannot exceed 255 characters.")]
     public string? Description { get; set; }
-
-    public bool IsActive { get; set; } = true;
 }
