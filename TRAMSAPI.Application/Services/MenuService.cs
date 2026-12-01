@@ -1,4 +1,5 @@
 
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Menu;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Domain.Entities;
@@ -10,20 +11,23 @@ public class MenuService : IMenuService
     private readonly IMenuRepository _menuRepository;
     private readonly ICurrentUser _currentUser;
 
-    public MenuService(IMenuRepository menuRepository, ICurrentUser currentUser)
+    public MenuService(
+        IMenuRepository menuRepository,
+        ICurrentUser currentUser)
     {
         _menuRepository = menuRepository;
         _currentUser = currentUser;
     }
 
-    public async Task<MenuResponseDto> CreateMenuAsync(
+    public async Task<ServiceResult<MenuResponseDto>> CreateMenuAsync(
         CreateMenuRequestDto request)
     {
         string menuKey = request.MenuKey.Trim();
 
         if (await _menuRepository.MenuKeyExistsAsync(menuKey))
         {
-            throw new InvalidOperationException(
+            return ServiceResult<MenuResponseDto>.Fail(
+                ServiceErrorType.Conflict,
                 "A menu with this key already exists.");
         }
 
@@ -38,24 +42,40 @@ public class MenuService : IMenuService
 
         await _menuRepository.AddAsync(menu);
 
-        return MapToResponse(menu);
+        return ServiceResult<MenuResponseDto>.Ok(
+            MapToResponse(menu),
+            "Menu created successfully.");
     }
 
-    public async Task<List<MenuResponseDto>> GetAllMenusAsync()
+    public async Task<ServiceResult<List<MenuResponseDto>>> GetAllMenusAsync()
     {
         var menus = await _menuRepository.GetAllAsync();
 
-        return menus.Select(MapToResponse).ToList();
+        var response = menus.Select(MapToResponse).ToList();
+
+        return ServiceResult<List<MenuResponseDto>>.Ok(
+            response,
+            "Menus retrieved successfully.");
     }
 
-    public async Task<MenuResponseDto?> GetMenuByIdAsync(long menuId)
+    public async Task<ServiceResult<MenuResponseDto>> GetMenuByIdAsync(
+        long menuId)
     {
         var menu = await _menuRepository.GetByIdAsync(menuId);
 
-        return menu == null ? null : MapToResponse(menu);
+        if (menu == null)
+        {
+            return ServiceResult<MenuResponseDto>.Fail(
+                ServiceErrorType.NotFound,
+                "Menu not found.");
+        }
+
+        return ServiceResult<MenuResponseDto>.Ok(
+            MapToResponse(menu),
+            "Menu retrieved successfully.");
     }
 
-    public async Task<MenuResponseDto?> UpdateMenuAsync(
+    public async Task<ServiceResult<MenuResponseDto>> UpdateMenuAsync(
         long menuId,
         UpdateMenuRequestDto request)
     {
@@ -63,14 +83,17 @@ public class MenuService : IMenuService
 
         if (menu == null)
         {
-            return null;
+            return ServiceResult<MenuResponseDto>.Fail(
+                ServiceErrorType.NotFound,
+                "Menu not found.");
         }
 
         string menuKey = request.MenuKey.Trim();
 
         if (await _menuRepository.MenuKeyExistsAsync(menuKey, menuId))
         {
-            throw new InvalidOperationException(
+            return ServiceResult<MenuResponseDto>.Fail(
+                ServiceErrorType.Conflict,
                 "A menu with this key already exists.");
         }
 
@@ -79,10 +102,12 @@ public class MenuService : IMenuService
 
         await _menuRepository.UpdateAsync(menu);
 
-        return MapToResponse(menu);
+        return ServiceResult<MenuResponseDto>.Ok(
+            MapToResponse(menu),
+            "Menu updated successfully.");
     }
 
-    public async Task<bool> UpdateMenuStatusAsync(
+    public async Task<ServiceResult<bool>> UpdateMenuStatusAsync(
         long menuId,
         bool isActive)
     {
@@ -90,14 +115,20 @@ public class MenuService : IMenuService
 
         if (menu == null)
         {
-            return false;
+            return ServiceResult<bool>.Fail(
+                ServiceErrorType.NotFound,
+                "Menu not found.");
         }
 
         menu.IsActive = isActive;
 
         await _menuRepository.UpdateAsync(menu);
 
-        return true;
+        return ServiceResult<bool>.Ok(
+            true,
+            isActive
+                ? "Menu activated successfully."
+                : "Menu deactivated successfully.");
     }
 
     private static MenuResponseDto MapToResponse(MenuMaster menu)

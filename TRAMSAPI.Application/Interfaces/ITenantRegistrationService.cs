@@ -1,8 +1,11 @@
+
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.TenantRegistration;
 
 namespace TRAMSAPI.Application.Interfaces;
 
 public interface ITenantRegistrationService
 {
-    Task<bool> RegisterTenantAsync(TenantRegistrationRequestDto request);
+    Task<ServiceResult<bool>> RegisterTenantAsync(
+        TenantRegistrationRequestDto request);
 }
