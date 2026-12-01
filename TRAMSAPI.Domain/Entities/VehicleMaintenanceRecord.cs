@@ -12,7 +12,7 @@ public class VehicleMaintenanceRecord
     public string? ServiceProviderName { get; set; }
     public string? Description { get; set; }
     public decimal? NextServiceReading { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public long CreatedBy { get; set; }
 
     // Navigation properties

@@ -4,22 +4,49 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
+using TRAMSAPI.Application;
 using TRAMSAPI.Application.Interfaces;
+using TRAMSAPI.Application.Serialization;
 using TRAMSAPI.Application.Services;
 using TRAMSAPI.Infrastructure;
 using TRAMSAPI.Infrastructure.Persistence;
 using TRAMSAPI.Web.Common;
 using TRAMSAPI.Web.Middleware;
+using TRAMSAPI.Web.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+    {
+        options.ModelBinderProviders.Insert(0, new DateOnlyModelBinderProvider());
+    })
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new DateOnlyJsonConverter());
+    });
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new DateOnlyJsonConverter());
+});
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll", policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddHttpContextAccessor();
 
-// Swagger with JWT Bearer support
+// Swagger with JWT Bearer & dd-MM-yyyy DateOnly format support
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "TRAMSAPI", Version = "v1" });
@@ -46,12 +73,19 @@ builder.Services.AddSwaggerGen(c =>
             Array.Empty<string>()
         }
     });
+    c.MapType<DateOnly>(() => new OpenApiSchema
+    {
+        Type = "string",
+        Format = "date",
+        Example = new OpenApiString("28-11-2026")
+    });
 });
 
-// Infrastructure Persistence & Services Dependency Injection
+// Application & Infrastructure Dependency Injection
+builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
-// Application Services & Context Dependency Injection
+// Auth, Tenant Registration & CurrentUser Dependency Injection
 builder.Services.AddScoped<ITenantRegistrationService, TenantRegistrationService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
@@ -161,8 +195,12 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+else
+{
+    app.UseHttpsRedirection();
+}
 
-app.UseHttpsRedirection();
+app.UseCors("AllowAll");
 
 // 2. Rate Limiting Middleware
 app.UseRateLimiter();

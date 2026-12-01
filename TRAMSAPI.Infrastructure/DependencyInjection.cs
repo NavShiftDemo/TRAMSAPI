@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using TRAMSAPI.Infrastructure.Persistence;
 using TRAMSAPI.Application.Interfaces;
+using TRAMSAPI.Infrastructure.Persistence;
 using TRAMSAPI.Infrastructure.Repositories;
 using TRAMSAPI.Infrastructure.Services;
 
@@ -28,6 +28,8 @@ public static class DependencyInjection
         // Repositories
         services.AddScoped<ITenantRegistrationRepository, TenantRegistrationRepository>();
         services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<IMaintenanceTypeRepository, MaintenanceTypeRepository>();
+        services.AddScoped<IVehicleMaintenanceRecordRepository, VehicleMaintenanceRecordRepository>();
 
         // Infrastructure Services
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();

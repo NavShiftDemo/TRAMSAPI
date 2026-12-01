@@ -1,6 +1,80 @@
 @TRAMSAPI.Web_HostAddress = http://localhost:5292
 
-GET {{TRAMSAPI.Web_HostAddress}}/weatherforecast/
+### Health Check
+GET {{TRAMSAPI.Web_HostAddress}}/api/health
 Accept: application/json
 
-###
+### Get all MaintenanceTypes
+GET {{TRAMSAPI.Web_HostAddress}}/api/maintenance-types?tenantId=1
+Accept: application/json
+
+### Create MaintenanceType
+POST {{TRAMSAPI.Web_HostAddress}}/api/maintenance-types
+Content-Type: application/json
+
+{
+  "tenantId": 1,
+  "maintenanceName": "Oil Change",
+  "description": "Routine engine oil and filter replacement",
+  "createdBy": 1
+}
+
+### Get MaintenanceType by ID
+GET {{TRAMSAPI.Web_HostAddress}}/api/maintenance-types/1
+Accept: application/json
+
+### Update MaintenanceType
+PUT {{TRAMSAPI.Web_HostAddress}}/api/maintenance-types/1
+Content-Type: application/json
+
+{
+  "maintenanceName": "Engine Oil & Filter Change",
+  "description": "Updated description",
+  "isActive": true
+}
+
+### Delete MaintenanceType
+DELETE {{TRAMSAPI.Web_HostAddress}}/api/maintenance-types/1
+
+### Get all VehicleMaintenanceRecords
+GET {{TRAMSAPI.Web_HostAddress}}/api/vehicle-maintenance-records?tenantId=1
+Accept: application/json
+
+### Create VehicleMaintenanceRecord
+POST {{TRAMSAPI.Web_HostAddress}}/api/vehicle-maintenance-records
+Content-Type: application/json
+
+{
+  "tenantId": 1,
+  "vehicleId": 1,
+  "maintenanceTypeId": 1,
+  "serviceDate": "28-11-2026",
+  "serviceReading": 12500.50,
+  "servicePerformedBy": "Ramesh",
+  "serviceProviderName": "Sri Murugan Motors",
+  "description": "Periodic oil and filter service",
+  "nextServiceReading": 15000.00,
+  "createdBy": 1
+}
+
+### Get VehicleMaintenanceRecord by ID
+GET {{TRAMSAPI.Web_HostAddress}}/api/vehicle-maintenance-records/1
+Accept: application/json
+
+### Update VehicleMaintenanceRecord
+PUT {{TRAMSAPI.Web_HostAddress}}/api/vehicle-maintenance-records/1
+Content-Type: application/json
+
+{
+  "vehicleId": 1,
+  "maintenanceTypeId": 1,
+  "serviceDate": "28-11-2026",
+  "serviceReading": 12550.00,
+  "servicePerformedBy": "Ramesh",
+  "serviceProviderName": "Sri Murugan Motors",
+  "description": "Updated reading after check",
+  "nextServiceReading": 15500.00
+}
+
+### Delete VehicleMaintenanceRecord
+DELETE {{TRAMSAPI.Web_HostAddress}}/api/vehicle-maintenance-records/1

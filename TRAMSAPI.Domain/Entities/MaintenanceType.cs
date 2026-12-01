@@ -7,7 +7,7 @@ public class MaintenanceType
     public string MaintenanceName { get; set; } = string.Empty;
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public long CreatedBy { get; set; }
 
     // Navigation properties
