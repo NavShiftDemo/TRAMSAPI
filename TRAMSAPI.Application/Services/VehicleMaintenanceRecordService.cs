@@ -20,7 +20,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
         _repository = repository;
     }
 
-    public async Task<ServiceResult<IReadOnlyList<VehicleMaintenanceRecordDto>>> GetAllAsync(
+    public async Task<MaintenanceResult<IReadOnlyList<VehicleMaintenanceRecordDto>>> GetAllAsync(
         long? tenantId = null,
         long? vehicleId = null,
         long? maintenanceTypeId = null,
@@ -32,7 +32,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
         {
             if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
             {
-                return ServiceResult<IReadOnlyList<VehicleMaintenanceRecordDto>>.BadRequest(
+                return MaintenanceResult<IReadOnlyList<VehicleMaintenanceRecordDto>>.BadRequest(
                     "fromDate cannot be later than toDate.");
             }
 
@@ -44,7 +44,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
                 toDate,
                 cancellationToken);
 
-            return ServiceResult<IReadOnlyList<VehicleMaintenanceRecordDto>>.Ok(items.Select(MapToDto).ToList());
+            return MaintenanceResult<IReadOnlyList<VehicleMaintenanceRecordDto>>.Ok(items.Select(MapToDto).ToList());
         }
         catch (Exception ex)
         {
@@ -55,18 +55,18 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
         }
     }
 
-    public async Task<ServiceResult<VehicleMaintenanceRecordDto>> GetByIdAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<MaintenanceResult<VehicleMaintenanceRecordDto>> GetByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
             var entity = await _repository.GetByIdAsync(id, trackChanges: false, cancellationToken);
             if (entity is null)
             {
-                return ServiceResult<VehicleMaintenanceRecordDto>.NotFound(
+                return MaintenanceResult<VehicleMaintenanceRecordDto>.NotFound(
                     $"Vehicle maintenance record with ID {id} was not found.");
             }
 
-            return ServiceResult<VehicleMaintenanceRecordDto>.Ok(MapToDto(entity));
+            return MaintenanceResult<VehicleMaintenanceRecordDto>.Ok(MapToDto(entity));
         }
         catch (Exception ex)
         {
@@ -77,7 +77,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
         }
     }
 
-    public async Task<ServiceResult<VehicleMaintenanceRecordDto>> CreateAsync(
+    public async Task<MaintenanceResult<VehicleMaintenanceRecordDto>> CreateAsync(
         CreateVehicleMaintenanceRecordRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -93,7 +93,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
 
             if (validationError is not null)
             {
-                return ServiceResult<VehicleMaintenanceRecordDto>.BadRequest(validationError);
+                return MaintenanceResult<VehicleMaintenanceRecordDto>.BadRequest(validationError);
             }
 
             var entity = new VehicleMaintenanceRecord
@@ -113,7 +113,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
 
             var created = await _repository.AddAsync(entity, cancellationToken);
             var loaded = await _repository.GetByIdAsync(created.VehicleMaintenanceRecordId, trackChanges: false, cancellationToken) ?? created;
-            return ServiceResult<VehicleMaintenanceRecordDto>.Created(
+            return MaintenanceResult<VehicleMaintenanceRecordDto>.Created(
                 MapToDto(loaded),
                 "Vehicle maintenance record created successfully.");
         }
@@ -126,7 +126,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
         }
     }
 
-    public async Task<ServiceResult<VehicleMaintenanceRecordDto>> UpdateAsync(
+    public async Task<MaintenanceResult<VehicleMaintenanceRecordDto>> UpdateAsync(
         long id,
         UpdateVehicleMaintenanceRecordRequest request,
         CancellationToken cancellationToken = default)
@@ -136,7 +136,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
             var entity = await _repository.GetByIdAsync(id, trackChanges: true, cancellationToken);
             if (entity is null)
             {
-                return ServiceResult<VehicleMaintenanceRecordDto>.NotFound(
+                return MaintenanceResult<VehicleMaintenanceRecordDto>.NotFound(
                     $"Vehicle maintenance record with ID {id} was not found.");
             }
 
@@ -150,7 +150,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
 
             if (validationError is not null)
             {
-                return ServiceResult<VehicleMaintenanceRecordDto>.BadRequest(validationError);
+                return MaintenanceResult<VehicleMaintenanceRecordDto>.BadRequest(validationError);
             }
 
             entity.VehicleId = request.VehicleId;
@@ -165,7 +165,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
             await _repository.UpdateAsync(entity, cancellationToken);
 
             var updated = await _repository.GetByIdAsync(id, trackChanges: false, cancellationToken) ?? entity;
-            return ServiceResult<VehicleMaintenanceRecordDto>.Ok(
+            return MaintenanceResult<VehicleMaintenanceRecordDto>.Ok(
                 MapToDto(updated),
                 "Vehicle maintenance record updated successfully.");
         }
@@ -178,25 +178,25 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
         }
     }
 
-    public async Task<ServiceResult<object?>> DeleteAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<MaintenanceResult<object?>> DeleteAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
             var entity = await _repository.GetByIdAsync(id, trackChanges: true, cancellationToken);
             if (entity is null)
             {
-                return ServiceResult<object?>.NotFound(
+                return MaintenanceResult<object?>.NotFound(
                     $"Vehicle maintenance record with ID {id} was not found.");
             }
 
             if (await _repository.HasExpensesAsync(id, cancellationToken))
             {
-                return ServiceResult<object?>.Conflict(
+                return MaintenanceResult<object?>.Conflict(
                     $"Cannot delete vehicle maintenance record {id} because it is referenced by existing expenses.");
             }
 
             await _repository.DeleteAsync(entity, cancellationToken);
-            return ServiceResult<object?>.Ok(null, "Vehicle maintenance record deleted successfully.");
+            return MaintenanceResult<object?>.Ok(null, "Vehicle maintenance record deleted successfully.");
         }
         catch (Exception ex)
         {

@@ -27,32 +27,32 @@ public class ApiResponse<T>
 /// <summary>
 /// Represents an application service operation result paired with an HTTP status code.
 /// </summary>
-public sealed class ServiceResult<T>
+public sealed class MaintenanceResult<T>
 {
     public int StatusCode { get; }
     public ApiResponse<T> Response { get; }
 
-    private ServiceResult(int statusCode, ApiResponse<T> response)
+    private MaintenanceResult(int statusCode, ApiResponse<T> response)
     {
         StatusCode = statusCode;
         Response = response;
     }
 
-    public static ServiceResult<T> Ok(T data, string message = "Success") =>
+    public static MaintenanceResult<T> Ok(T data, string message = "Success") =>
         new(200, ApiResponse<T>.Ok(data, message));
 
-    public static ServiceResult<T> Created(T data, string message = "Created successfully.") =>
+    public static MaintenanceResult<T> Created(T data, string message = "Created successfully.") =>
         new(201, ApiResponse<T>.Ok(data, message));
 
-    public static ServiceResult<T> BadRequest(string message) =>
+    public static MaintenanceResult<T> BadRequest(string message) =>
         new(400, ApiResponse<T>.Fail(message));
 
-    public static ServiceResult<T> NotFound(string message) =>
+    public static MaintenanceResult<T> NotFound(string message) =>
         new(404, ApiResponse<T>.Fail(message));
 
-    public static ServiceResult<T> Conflict(string message) =>
+    public static MaintenanceResult<T> Conflict(string message) =>
         new(409, ApiResponse<T>.Fail(message));
 
-    public static ServiceResult<T> InternalServerError(string message) =>
+    public static MaintenanceResult<T> InternalServerError(string message) =>
         new(500, ApiResponse<T>.Fail(message));
 }

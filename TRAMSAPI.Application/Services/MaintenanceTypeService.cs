@@ -20,7 +20,7 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
         _repository = repository;
     }
 
-    public async Task<ServiceResult<IReadOnlyList<MaintenanceTypeDto>>> GetAllAsync(
+    public async Task<MaintenanceResult<IReadOnlyList<MaintenanceTypeDto>>> GetAllAsync(
         long? tenantId = null,
         bool? isActive = null,
         CancellationToken cancellationToken = default)
@@ -28,7 +28,7 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
         try
         {
             var items = await _repository.GetAllAsync(tenantId, isActive, cancellationToken);
-            return ServiceResult<IReadOnlyList<MaintenanceTypeDto>>.Ok(items.Select(MapToDto).ToList());
+            return MaintenanceResult<IReadOnlyList<MaintenanceTypeDto>>.Ok(items.Select(MapToDto).ToList());
         }
         catch (Exception ex)
         {
@@ -36,17 +36,17 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
         }
     }
 
-    public async Task<ServiceResult<MaintenanceTypeDto>> GetByIdAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<MaintenanceResult<MaintenanceTypeDto>> GetByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
             var entity = await _repository.GetByIdAsync(id, cancellationToken);
             if (entity is null)
             {
-                return ServiceResult<MaintenanceTypeDto>.NotFound($"Maintenance type with ID {id} was not found.");
+                return MaintenanceResult<MaintenanceTypeDto>.NotFound($"Maintenance type with ID {id} was not found.");
             }
 
-            return ServiceResult<MaintenanceTypeDto>.Ok(MapToDto(entity));
+            return MaintenanceResult<MaintenanceTypeDto>.Ok(MapToDto(entity));
         }
         catch (Exception ex)
         {
@@ -54,7 +54,7 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
         }
     }
 
-    public async Task<ServiceResult<MaintenanceTypeDto>> CreateAsync(
+    public async Task<MaintenanceResult<MaintenanceTypeDto>> CreateAsync(
         CreateMaintenanceTypeRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -63,17 +63,17 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
             var normalizedName = request.MaintenanceName.Trim();
             if (string.IsNullOrWhiteSpace(normalizedName))
             {
-                return ServiceResult<MaintenanceTypeDto>.BadRequest("MaintenanceName cannot be empty.");
+                return MaintenanceResult<MaintenanceTypeDto>.BadRequest("MaintenanceName cannot be empty.");
             }
 
             if (!await _repository.TenantExistsAsync(request.TenantId, cancellationToken))
             {
-                return ServiceResult<MaintenanceTypeDto>.BadRequest($"Tenant {request.TenantId} was not found.");
+                return MaintenanceResult<MaintenanceTypeDto>.BadRequest($"Tenant {request.TenantId} was not found.");
             }
 
             if (await _repository.ExistsByNameAsync(request.TenantId, normalizedName, cancellationToken: cancellationToken))
             {
-                return ServiceResult<MaintenanceTypeDto>.Conflict(
+                return MaintenanceResult<MaintenanceTypeDto>.Conflict(
                     $"Maintenance type '{normalizedName}' already exists for tenant {request.TenantId}.");
             }
 
@@ -88,7 +88,7 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
             };
 
             var created = await _repository.AddAsync(entity, cancellationToken);
-            return ServiceResult<MaintenanceTypeDto>.Created(MapToDto(created), "Maintenance type created successfully.");
+            return MaintenanceResult<MaintenanceTypeDto>.Created(MapToDto(created), "Maintenance type created successfully.");
         }
         catch (Exception ex)
         {
@@ -96,7 +96,7 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
         }
     }
 
-    public async Task<ServiceResult<MaintenanceTypeDto>> UpdateAsync(
+    public async Task<MaintenanceResult<MaintenanceTypeDto>> UpdateAsync(
         long id,
         UpdateMaintenanceTypeRequest request,
         CancellationToken cancellationToken = default)
@@ -106,18 +106,18 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
             var entity = await _repository.GetByIdAsync(id, cancellationToken);
             if (entity is null)
             {
-                return ServiceResult<MaintenanceTypeDto>.NotFound($"Maintenance type with ID {id} was not found.");
+                return MaintenanceResult<MaintenanceTypeDto>.NotFound($"Maintenance type with ID {id} was not found.");
             }
 
             var normalizedName = request.MaintenanceName.Trim();
             if (string.IsNullOrWhiteSpace(normalizedName))
             {
-                return ServiceResult<MaintenanceTypeDto>.BadRequest("MaintenanceName cannot be empty.");
+                return MaintenanceResult<MaintenanceTypeDto>.BadRequest("MaintenanceName cannot be empty.");
             }
 
             if (await _repository.ExistsByNameAsync(entity.TenantId, normalizedName, excludeId: id, cancellationToken: cancellationToken))
             {
-                return ServiceResult<MaintenanceTypeDto>.Conflict(
+                return MaintenanceResult<MaintenanceTypeDto>.Conflict(
                     $"Maintenance type '{normalizedName}' already exists for tenant {entity.TenantId}.");
             }
 
@@ -126,7 +126,7 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
             entity.IsActive = request.IsActive;
 
             await _repository.UpdateAsync(entity, cancellationToken);
-            return ServiceResult<MaintenanceTypeDto>.Ok(MapToDto(entity), "Maintenance type updated successfully.");
+            return MaintenanceResult<MaintenanceTypeDto>.Ok(MapToDto(entity), "Maintenance type updated successfully.");
         }
         catch (Exception ex)
         {
@@ -134,24 +134,24 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
         }
     }
 
-    public async Task<ServiceResult<object?>> DeleteAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<MaintenanceResult<object?>> DeleteAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
             var entity = await _repository.GetByIdAsync(id, cancellationToken);
             if (entity is null)
             {
-                return ServiceResult<object?>.NotFound($"Maintenance type with ID {id} was not found.");
+                return MaintenanceResult<object?>.NotFound($"Maintenance type with ID {id} was not found.");
             }
 
             if (await _repository.HasMaintenanceRecordsAsync(id, cancellationToken))
             {
-                return ServiceResult<object?>.Conflict(
+                return MaintenanceResult<object?>.Conflict(
                     $"Cannot delete maintenance type {id} because it is referenced by existing vehicle maintenance records.");
             }
 
             await _repository.DeleteAsync(entity, cancellationToken);
-            return ServiceResult<object?>.Ok(null, "Maintenance type deleted successfully.");
+            return MaintenanceResult<object?>.Ok(null, "Maintenance type deleted successfully.");
         }
         catch (Exception ex)
         {

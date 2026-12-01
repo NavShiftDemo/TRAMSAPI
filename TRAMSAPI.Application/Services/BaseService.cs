@@ -15,7 +15,7 @@ public abstract class BaseService
         _logger = logger;
     }
 
-    protected ServiceResult<T> HandleException<T>(Exception ex, string operation, CancellationToken cancellationToken)
+    protected MaintenanceResult<T> HandleException<T>(Exception ex, string operation, CancellationToken cancellationToken)
     {
         if (ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
         {
@@ -26,11 +26,11 @@ public abstract class BaseService
 
         if (ex.GetType().Name == "DbUpdateException")
         {
-            return ServiceResult<T>.InternalServerError(
+            return MaintenanceResult<T>.InternalServerError(
                 $"A database error occurred while {operation}: {ex.InnerException?.Message ?? ex.Message}");
         }
 
-        return ServiceResult<T>.InternalServerError($"An unexpected error occurred while {operation}.");
+        return MaintenanceResult<T>.InternalServerError($"An unexpected error occurred while {operation}.");
     }
 
     protected static string? NormalizeOptional(string? value) =>

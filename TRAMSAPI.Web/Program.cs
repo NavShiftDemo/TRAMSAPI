@@ -1,16 +1,12 @@
 using System.Text;
 using System.Threading.RateLimiting;
-using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-<<<<<<< HEAD
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using TRAMSAPI.Application;
-=======
->>>>>>> df23f4463b20c0bd84486bb8ae6636d42737c74d
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Application.Serialization;
 using TRAMSAPI.Application.Services;
@@ -23,7 +19,6 @@ using TRAMSAPI.Web.Serialization;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-<<<<<<< HEAD
 builder.Services.AddControllers(options =>
     {
         options.ModelBinderProviders.Insert(0, new DateOnlyModelBinderProvider());
@@ -48,14 +43,8 @@ builder.Services.AddCors(options =>
     });
 });
 
-=======
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-builder.Services.AddControllers();
->>>>>>> df23f4463b20c0bd84486bb8ae6636d42737c74d
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
 
-<<<<<<< HEAD
 // Swagger with JWT Bearer & dd-MM-yyyy DateOnly format support
 builder.Services.AddSwaggerGen(c =>
 {
@@ -93,9 +82,6 @@ builder.Services.AddSwaggerGen(c =>
 
 // Application & Infrastructure Dependency Injection
 builder.Services.AddApplicationServices();
-=======
-// Infrastructure Persistence Dependency Injection
->>>>>>> df23f4463b20c0bd84486bb8ae6636d42737c74d
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 // Auth, Tenant Registration & CurrentUser Dependency Injection
@@ -226,7 +212,6 @@ app.UseCors("AllowAll");
 app.UseRateLimiter();
 
 // 3. Authentication Middleware
-app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -1,17 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-<<<<<<< HEAD
 using TRAMSAPI.Application.Interfaces;
-=======
->>>>>>> df23f4463b20c0bd84486bb8ae6636d42737c74d
+using TRAMSAPI.Application.Services;
 using TRAMSAPI.Infrastructure.Persistence;
+using TRAMSAPI.Infrastructure.Persistence.Interceptors;
 using TRAMSAPI.Infrastructure.Repositories;
 using TRAMSAPI.Infrastructure.Repositories.VehicleMaster;
-using TRAMSAPI.Infrastructure.Persistence.Interceptors;
-using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Infrastructure.Services;
-using TRAMSAPI.Application.Services;
 
 namespace TRAMSAPI.Infrastructure;
 
