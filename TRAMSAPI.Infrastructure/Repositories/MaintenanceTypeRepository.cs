@@ -22,7 +22,10 @@ public class MaintenanceTypeRepository : IMaintenanceTypeRepository
         bool? isActive = null,
         CancellationToken cancellationToken = default)
     {
-        var query = _dbContext.MaintenanceTypes.AsNoTracking().AsQueryable();
+        var query = _dbContext.MaintenanceTypes
+            .AsNoTracking()
+            .Where(x => !x.IsDelete)
+            .AsQueryable();
 
         if (tenantId.HasValue)
         {
@@ -42,14 +45,14 @@ public class MaintenanceTypeRepository : IMaintenanceTypeRepository
     public async Task<MaintenanceType?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         return await _dbContext.MaintenanceTypes
-            .FirstOrDefaultAsync(x => x.MaintenanceTypeId == id, cancellationToken);
+            .FirstOrDefaultAsync(x => x.MaintenanceTypeId == id && !x.IsDelete, cancellationToken);
     }
 
     public async Task<bool> TenantExistsAsync(long tenantId, CancellationToken cancellationToken = default)
     {
         return await _dbContext.TenantMasters
             .AsNoTracking()
-            .AnyAsync(x => x.TenantId == tenantId, cancellationToken);
+            .AnyAsync(x => x.TenantId == tenantId && !x.IsDelete, cancellationToken);
     }
 
     public async Task<bool> ExistsByNameAsync(
@@ -63,6 +66,7 @@ public class MaintenanceTypeRepository : IMaintenanceTypeRepository
             .AsNoTracking()
             .AnyAsync(
                 x => x.TenantId == tenantId
+                     && !x.IsDelete
                      && x.MaintenanceName.ToLower() == normalized
                      && (!excludeId.HasValue || x.MaintenanceTypeId != excludeId.Value),
                 cancellationToken);
@@ -72,7 +76,7 @@ public class MaintenanceTypeRepository : IMaintenanceTypeRepository
     {
         return await _dbContext.VehicleMaintenanceRecords
             .AsNoTracking()
-            .AnyAsync(x => x.MaintenanceTypeId == maintenanceTypeId, cancellationToken);
+            .AnyAsync(x => x.MaintenanceTypeId == maintenanceTypeId && !x.IsDelete, cancellationToken);
     }
 
     public async Task<MaintenanceType> AddAsync(MaintenanceType entity, CancellationToken cancellationToken = default)
@@ -92,9 +96,9 @@ public class MaintenanceTypeRepository : IMaintenanceTypeRepository
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task DeleteAsync(MaintenanceType entity, CancellationToken cancellationToken = default)
+    public Task DeleteAsync(MaintenanceType entity, CancellationToken cancellationToken = default)
     {
-        _dbContext.MaintenanceTypes.Remove(entity);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        entity.IsDelete = true;
+        return UpdateAsync(entity, cancellationToken);
     }
 }

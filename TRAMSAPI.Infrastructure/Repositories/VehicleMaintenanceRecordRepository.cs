@@ -27,6 +27,7 @@ public class VehicleMaintenanceRecordRepository : IVehicleMaintenanceRecordRepos
     {
         var query = _dbContext.VehicleMaintenanceRecords
             .AsNoTracking()
+            .Where(x => !x.IsDelete)
             .Include(x => x.Vehicle)
             .Include(x => x.MaintenanceType)
             .AsQueryable();
@@ -70,35 +71,35 @@ public class VehicleMaintenanceRecordRepository : IVehicleMaintenanceRecordRepos
         if (trackChanges)
         {
             return await _dbContext.VehicleMaintenanceRecords
-                .FirstOrDefaultAsync(x => x.VehicleMaintenanceRecordId == id, cancellationToken);
+                .FirstOrDefaultAsync(x => x.VehicleMaintenanceRecordId == id && !x.IsDelete, cancellationToken);
         }
 
         return await _dbContext.VehicleMaintenanceRecords
             .AsNoTracking()
             .Include(x => x.Vehicle)
             .Include(x => x.MaintenanceType)
-            .FirstOrDefaultAsync(x => x.VehicleMaintenanceRecordId == id, cancellationToken);
+            .FirstOrDefaultAsync(x => x.VehicleMaintenanceRecordId == id && !x.IsDelete, cancellationToken);
     }
 
     public async Task<bool> VehicleExistsAsync(long vehicleId, long tenantId, CancellationToken cancellationToken = default)
     {
         return await _dbContext.Vehicles
             .AsNoTracking()
-            .AnyAsync(x => x.VehicleId == vehicleId && x.TenantId == tenantId, cancellationToken);
+            .AnyAsync(x => x.VehicleId == vehicleId && x.TenantId == tenantId && !x.IsDelete, cancellationToken);
     }
 
     public async Task<bool> MaintenanceTypeExistsAsync(long maintenanceTypeId, long tenantId, CancellationToken cancellationToken = default)
     {
         return await _dbContext.MaintenanceTypes
             .AsNoTracking()
-            .AnyAsync(x => x.MaintenanceTypeId == maintenanceTypeId && x.TenantId == tenantId, cancellationToken);
+            .AnyAsync(x => x.MaintenanceTypeId == maintenanceTypeId && x.TenantId == tenantId && !x.IsDelete, cancellationToken);
     }
 
     public async Task<bool> HasExpensesAsync(long vehicleMaintenanceRecordId, CancellationToken cancellationToken = default)
     {
         return await _dbContext.Expenses
             .AsNoTracking()
-            .AnyAsync(x => x.VehicleMaintenanceRecordId == vehicleMaintenanceRecordId, cancellationToken);
+            .AnyAsync(x => x.VehicleMaintenanceRecordId == vehicleMaintenanceRecordId && !x.IsDelete, cancellationToken);
     }
 
     public async Task<VehicleMaintenanceRecord> AddAsync(VehicleMaintenanceRecord entity, CancellationToken cancellationToken = default)
@@ -118,9 +119,9 @@ public class VehicleMaintenanceRecordRepository : IVehicleMaintenanceRecordRepos
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task DeleteAsync(VehicleMaintenanceRecord entity, CancellationToken cancellationToken = default)
+    public Task DeleteAsync(VehicleMaintenanceRecord entity, CancellationToken cancellationToken = default)
     {
-        _dbContext.VehicleMaintenanceRecords.Remove(entity);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        entity.IsDelete = true;
+        return UpdateAsync(entity, cancellationToken);
     }
 }
