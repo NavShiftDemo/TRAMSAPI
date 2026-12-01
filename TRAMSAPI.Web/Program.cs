@@ -214,7 +214,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI(c =>
     {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "TRAMSAPI Vehicle Master v1");
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "TRAMSAPI v1");
     });
 }
 else
@@ -227,6 +227,11 @@ app.UseRateLimiter();
 
 // 4. Authentication & Authorization Middleware
 app.UseAuthentication();
+
+// 4. Real-time Account Status Validation Middleware
+app.UseMiddleware<ActiveAccountValidationMiddleware>();
+
+// 5. Authorization Middleware
 app.UseAuthorization();
 
 // Health check endpoint to verify database connectivity and seed data

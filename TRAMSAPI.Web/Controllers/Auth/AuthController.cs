@@ -1,12 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using TRAMSAPI.Application.DTOs.Auth;
 using TRAMSAPI.Application.Interfaces;
 
-namespace TRAMSAPI.Web.Controllers;
+namespace TRAMSAPI.Web.Controllers.Auth;
 
 [ApiController]
 [Route("api/auth")]
+[AllowAnonymous]
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;

@@ -1,15 +1,22 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TRAMSAPI.Application.DTOs.VehicleMaintenanceRecords;
 using TRAMSAPI.Application.Interfaces;
+using TRAMSAPI.Web.Common;
 
-namespace TRAMSAPI.Web.Controllers;
+namespace TRAMSAPI.Web.Controllers.Maintenance;
 
+[ApiController]
+[Authorize]
 [Route("api/vehicle-maintenance-records")]
-public class VehicleMaintenanceRecordsController : BaseApiController
+public class VehicleMaintenanceRecordsController : ApiControllerBase
 {
     private readonly IVehicleMaintenanceRecordService _recordService;
 
-    public VehicleMaintenanceRecordsController(IVehicleMaintenanceRecordService recordService)
+    public VehicleMaintenanceRecordsController(
+        IVehicleMaintenanceRecordService recordService,
+        ICurrentUser currentUser)
+        : base(currentUser)
     {
         _recordService = recordService;
     }
@@ -23,8 +30,11 @@ public class VehicleMaintenanceRecordsController : BaseApiController
         [FromQuery] DateOnly? toDate,
         CancellationToken cancellationToken)
     {
+        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+            return error!;
+
         var result = await _recordService.GetAllAsync(
-            tenantId,
+            resolvedTenantId,
             vehicleId,
             maintenanceTypeId,
             fromDate,
@@ -40,6 +50,9 @@ public class VehicleMaintenanceRecordsController : BaseApiController
         CancellationToken cancellationToken)
     {
         var result = await _recordService.GetByIdAsync(id, cancellationToken);
+        if (result.Response.Data != null && !TryResolveTenantId(result.Response.Data.TenantId, out _, out var error))
+            return error!;
+
         return FromServiceResult(result);
     }
 
@@ -48,6 +61,12 @@ public class VehicleMaintenanceRecordsController : BaseApiController
         [FromBody] CreateVehicleMaintenanceRecordRequest request,
         CancellationToken cancellationToken)
     {
+        if (!TryResolveTenantAndUser(request.TenantId, out var resolvedTenantId, out var resolvedUserId, out var error))
+            return error!;
+
+        request.TenantId = resolvedTenantId;
+        request.CreatedBy = resolvedUserId;
+
         var result = await _recordService.CreateAsync(request, cancellationToken);
         return CreatedFromServiceResult(
             result,
@@ -61,6 +80,10 @@ public class VehicleMaintenanceRecordsController : BaseApiController
         [FromBody] UpdateVehicleMaintenanceRecordRequest request,
         CancellationToken cancellationToken)
     {
+        var existing = await _recordService.GetByIdAsync(id, cancellationToken);
+        if (existing.Response.Data != null && !TryResolveTenantId(existing.Response.Data.TenantId, out _, out var error))
+            return error!;
+
         var result = await _recordService.UpdateAsync(id, request, cancellationToken);
         return FromServiceResult(result);
     }
@@ -70,6 +93,10 @@ public class VehicleMaintenanceRecordsController : BaseApiController
         long id,
         CancellationToken cancellationToken)
     {
+        var existing = await _recordService.GetByIdAsync(id, cancellationToken);
+        if (existing.Response.Data != null && !TryResolveTenantId(existing.Response.Data.TenantId, out _, out var error))
+            return error!;
+
         var result = await _recordService.DeleteAsync(id, cancellationToken);
         return FromServiceResult(result);
     }

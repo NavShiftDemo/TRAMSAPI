@@ -1,11 +1,10 @@
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Menu;
 using TRAMSAPI.Application.Interfaces;
 
-namespace TRAMSAPI.Web.Controllers;
+namespace TRAMSAPI.Web.Controllers.AccessControl;
 
 [ApiController]
 [Route("api/menus")]
