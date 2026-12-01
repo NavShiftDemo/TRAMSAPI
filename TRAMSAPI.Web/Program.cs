@@ -1,12 +1,16 @@
 using System.Text;
 using System.Threading.RateLimiting;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+<<<<<<< HEAD
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using TRAMSAPI.Application;
+=======
+>>>>>>> df23f4463b20c0bd84486bb8ae6636d42737c74d
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Application.Serialization;
 using TRAMSAPI.Application.Services;
@@ -19,6 +23,7 @@ using TRAMSAPI.Web.Serialization;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
+<<<<<<< HEAD
 builder.Services.AddControllers(options =>
     {
         options.ModelBinderProviders.Insert(0, new DateOnlyModelBinderProvider());
@@ -43,9 +48,14 @@ builder.Services.AddCors(options =>
     });
 });
 
+=======
+// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+builder.Services.AddControllers();
+>>>>>>> df23f4463b20c0bd84486bb8ae6636d42737c74d
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddHttpContextAccessor();
+builder.Services.AddSwaggerGen();
 
+<<<<<<< HEAD
 // Swagger with JWT Bearer & dd-MM-yyyy DateOnly format support
 builder.Services.AddSwaggerGen(c =>
 {
@@ -83,12 +93,19 @@ builder.Services.AddSwaggerGen(c =>
 
 // Application & Infrastructure Dependency Injection
 builder.Services.AddApplicationServices();
+=======
+// Infrastructure Persistence Dependency Injection
+>>>>>>> df23f4463b20c0bd84486bb8ae6636d42737c74d
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 // Auth, Tenant Registration & CurrentUser Dependency Injection
 builder.Services.AddScoped<ITenantRegistrationService, TenantRegistrationService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IExpenseCategoryService, ExpenseCategoryService>();
+builder.Services.AddScoped<IExpenseService, ExpenseService>();
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<IMenuService, MenuService>();
 
 // Configure Rate Limiting (Protects Login from brute force attacks)
 builder.Services.AddRateLimiter(options =>
@@ -193,7 +210,10 @@ app.UseMiddleware<GlobalExceptionMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "TRAMSAPI Vehicle Master v1");
+    });
 }
 else
 {
@@ -206,12 +226,8 @@ app.UseCors("AllowAll");
 app.UseRateLimiter();
 
 // 3. Authentication Middleware
+app.UseHttpsRedirection();
 app.UseAuthentication();
-
-// 4. Real-time Account Status Validation Middleware (Verifies active user & tenant)
-app.UseMiddleware<ActiveAccountValidationMiddleware>();
-
-// 5. Authorization Middleware
 app.UseAuthorization();
 
 // Health check endpoint to verify database connectivity and seed data

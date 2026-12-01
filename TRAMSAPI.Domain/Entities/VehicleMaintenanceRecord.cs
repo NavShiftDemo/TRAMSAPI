@@ -1,6 +1,8 @@
+using TRAMSAPI.Domain.Common;
+
 namespace TRAMSAPI.Domain.Entities;
 
-public class VehicleMaintenanceRecord
+public class VehicleMaintenanceRecord : ISoftDeletable
 {
     public long VehicleMaintenanceRecordId { get; set; }
     public long TenantId { get; set; }
@@ -13,6 +15,7 @@ public class VehicleMaintenanceRecord
     public string? Description { get; set; }
     public decimal? NextServiceReading { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public bool IsDelete { get; set; } = false;
     public long CreatedBy { get; set; }
 
     // Navigation properties

@@ -1,9 +1,11 @@
+using TRAMSAPI.Domain.Common;
+
 namespace TRAMSAPI.Domain.Entities;
 
 /// <summary>
 /// Stores a person's account, contact details and authentication information.
 /// </summary>
-public class User
+public class User : ISoftDeletable
 {
     public long UserId { get; set; }
     public long TenantId { get; set; }
@@ -17,6 +19,7 @@ public class User
     public string PasswordHash { get; set; } = string.Empty;
     public bool IsSystemUser { get; set; } = false;
     public bool IsActive { get; set; } = true;
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long? CreatedBy { get; set; }
     public DateTime? UpdatedAt { get; set; }

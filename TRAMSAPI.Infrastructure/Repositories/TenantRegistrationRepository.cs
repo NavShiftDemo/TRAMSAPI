@@ -15,6 +15,24 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
         _context = context;
     }
 
+    public async Task<bool> CompanyEmailExistsAsync(string email)
+    {
+        string normalizedEmail = email.Trim().ToLower();
+
+        return await _context.TenantMasters.AnyAsync(t =>
+            t.CompanyEmail != null &&
+            t.CompanyEmail.Trim().ToLower() == normalizedEmail);
+    }
+
+    public async Task<bool> OwnerEmailExistsAsync(string email)
+    {
+        string normalizedEmail = email.Trim().ToLower();
+
+        return await _context.Users.AnyAsync(u =>
+            u.Email != null &&
+            u.Email.Trim().ToLower() == normalizedEmail);
+    }
+
     public async Task RegisterAsync(
         TenantMaster tenant,
         User owner,

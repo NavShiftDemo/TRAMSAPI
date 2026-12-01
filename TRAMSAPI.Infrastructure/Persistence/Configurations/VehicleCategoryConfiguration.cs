@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using TRAMSAPI.Domain.Entities;
+using TRAMSAPI.Domain.Enums;
 
 namespace TRAMSAPI.Infrastructure.Persistence.Configurations;
 
@@ -28,9 +29,10 @@ public class VehicleCategoryConfiguration : IEntityTypeConfiguration<VehicleCate
                .HasColumnName("description")
                .HasMaxLength(255);
 
-        builder.Property(e => e.IsActive)
-               .HasColumnName("is_active")
-               .HasDefaultValue(true);
+        builder.Property(e => e.Status)
+               .HasColumnName("status")
+               .HasDefaultValue(VehicleMasterStatus.Active)
+               .HasSentinel((VehicleMasterStatus)(-1));
 
         builder.Property(e => e.CreatedAt)
                .HasColumnName("created_at")

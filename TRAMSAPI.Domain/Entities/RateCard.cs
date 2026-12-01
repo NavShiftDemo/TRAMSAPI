@@ -1,8 +1,9 @@
+using TRAMSAPI.Domain.Common;
 using TRAMSAPI.Domain.Enums;
 
 namespace TRAMSAPI.Domain.Entities;
 
-public class RateCard
+public class RateCard : ISoftDeletable
 {
     public long RateCardId { get; set; }
     public long TenantId { get; set; }
@@ -13,6 +14,7 @@ public class RateCard
     public decimal Amount { get; set; }
     public string? Description { get; set; }
     public decimal? WaitingTimeCharge { get; set; }
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long? CreatedBy { get; set; }
     public DateTime? UpdatedAt { get; set; }

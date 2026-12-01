@@ -1,9 +1,11 @@
+using TRAMSAPI.Domain.Common;
+
 namespace TRAMSAPI.Domain.Entities;
 
 /// <summary>
 /// Stores both default role permissions and individual user-specific additional permissions.
 /// </summary>
-public class AccessPermissionMapping
+public class AccessPermissionMapping : ISoftDeletable
 {
     public long AccessPermissionId { get; set; }
     public long TenantId { get; set; }
@@ -11,6 +13,7 @@ public class AccessPermissionMapping
     public long? UserId { get; set; }
     public long ActionId { get; set; }
     public bool IsActive { get; set; } = true;
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long? CreatedBy { get; set; }
 

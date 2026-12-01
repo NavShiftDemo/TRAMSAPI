@@ -1,3 +1,4 @@
+using TRAMSAPI.Domain.Common;
 using TRAMSAPI.Domain.Enums;
 
 namespace TRAMSAPI.Domain.Entities;
@@ -5,7 +6,7 @@ namespace TRAMSAPI.Domain.Entities;
 /// <summary>
 /// Implements - Physical Asset
 /// </summary>
-public class ImplementAsset
+public class ImplementAsset : ISoftDeletable
 {
     public long ImplementAssetId { get; set; }
     public long TenantId { get; set; }
@@ -16,6 +17,7 @@ public class ImplementAsset
     public Status Status { get; set; }
     public string? ImageUrl { get; set; }
     public string? Description { get; set; }
+    public bool IsDelete { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public long CreatedBy { get; set; }
 }

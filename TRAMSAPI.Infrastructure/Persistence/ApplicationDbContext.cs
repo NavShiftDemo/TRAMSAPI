@@ -1,4 +1,6 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using TRAMSAPI.Domain.Common;
 using TRAMSAPI.Domain.Entities;
 using TRAMSAPI.Infrastructure.Persistence.Seeds;
 
@@ -60,6 +62,28 @@ public class ApplicationDbContext : DbContext
 
         // Apply all individual entity configuration files from this assembly
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+
+        // Uniformly configure is_delete column and global query filter for all ISoftDeletable entities
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (!typeof(ISoftDeletable).IsAssignableFrom(entityType.ClrType))
+                continue;
+
+            modelBuilder.Entity(entityType.ClrType)
+                .Property<bool>(nameof(ISoftDeletable.IsDelete))
+                .HasColumnName("is_delete")
+                .HasDefaultValue(false)
+                .IsRequired();
+
+            var parameter = Expression.Parameter(entityType.ClrType, "e");
+            var property = Expression.Property(parameter, nameof(ISoftDeletable.IsDelete));
+            var filter = Expression.Lambda(Expression.Not(property), parameter);
+            modelBuilder.Entity(entityType.ClrType).HasQueryFilter(filter);
+        }
+
+        // Align required User navigation filter on UserOtpVerification with User's soft-delete filter
+        modelBuilder.Entity<UserOtpVerification>()
+            .HasQueryFilter(o => o.User != null && !o.User.IsDelete);
 
         // Seed data for Table Master (TableList) from separate seed data file
         TableListSeedData.Seed(modelBuilder);
