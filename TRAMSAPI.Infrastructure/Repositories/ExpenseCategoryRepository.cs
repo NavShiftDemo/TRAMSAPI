@@ -25,7 +25,7 @@ public class ExpenseCategoryRepository : IExpenseCategoryRepository
         {
             var query = _context.ExpenseCategories
                 .AsNoTracking()
-                .Where(c => c.TenantId == tenantId);
+                .Where(c => c.TenantId == tenantId && !c.IsDelete);
 
             if (filter.IsActive.HasValue)
             {
@@ -48,7 +48,7 @@ public class ExpenseCategoryRepository : IExpenseCategoryRepository
     public Task<ExpenseCategory?> GetByIdAsync(long tenantId, long expenseCategoryId) =>
         ExecuteAsync(
             () => _context.ExpenseCategories
-                .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.ExpenseCategoryId == expenseCategoryId),
+                .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.ExpenseCategoryId == expenseCategoryId && !c.IsDelete),
             nameof(GetByIdAsync),
             tenantId);
 
@@ -58,6 +58,7 @@ public class ExpenseCategoryRepository : IExpenseCategoryRepository
             var normalizedName = categoryName.Trim().ToLower();
             return _context.ExpenseCategories.AnyAsync(c =>
                 c.TenantId == tenantId &&
+                !c.IsDelete &&
                 c.CategoryName.ToLower() == normalizedName &&
                 (!excludeCategoryId.HasValue || c.ExpenseCategoryId != excludeCategoryId.Value));
         }, nameof(ExistsByNameAsync), tenantId);
@@ -65,7 +66,7 @@ public class ExpenseCategoryRepository : IExpenseCategoryRepository
     public Task<bool> HasExpensesAsync(long tenantId, long expenseCategoryId) =>
         ExecuteAsync(
             () => _context.Expenses
-                .AnyAsync(e => e.TenantId == tenantId && e.ExpenseCategoryId == expenseCategoryId),
+                .AnyAsync(e => e.TenantId == tenantId && e.ExpenseCategoryId == expenseCategoryId && !e.IsDelete),
             nameof(HasExpensesAsync),
             tenantId);
 
@@ -87,7 +88,13 @@ public class ExpenseCategoryRepository : IExpenseCategoryRepository
     public Task DeleteAsync(ExpenseCategory category) =>
         ExecuteAsync(async () =>
         {
-            _context.ExpenseCategories.Remove(category);
+            if (_context.Entry(category).State == EntityState.Detached)
+            {
+                _context.ExpenseCategories.Attach(category);
+            }
+
+            category.IsDelete = true;
+            _context.Entry(category).Property(c => c.IsDelete).IsModified = true;
             await _context.SaveChangesAsync();
         }, nameof(DeleteAsync), category.TenantId);
 
