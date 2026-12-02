@@ -60,6 +60,9 @@ public static class DependencyInjection
         services.AddScoped<IFuelTypeService, FuelTypeService>();
         services.AddScoped<IVehicleService, VehicleService>();
 
+        // Role Repositories
+        services.AddScoped<IRoleRepository, RoleRepository>();
+
         return services;
     }
 }

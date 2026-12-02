@@ -10,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IMaintenanceTypeService, MaintenanceTypeService>();
         services.AddScoped<IVehicleMaintenanceRecordService, VehicleMaintenanceRecordService>();
+        services.AddScoped<IRoleService, RoleService>();
 
         return services;
     }
