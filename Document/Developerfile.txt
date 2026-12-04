@@ -45,16 +45,13 @@ dotnet add TRAMSAPI.Web/TRAMSAPI.Web.csproj package Swashbuckle.AspNetCore --ver
 dotnet add TRAMSAPI.Web/TRAMSAPI.Web.csproj package Microsoft.AspNetCore.OpenApi --version 8.0.1
 
 
-3. LOCAL EF CORE CLI TOOL SETUP
+3. GLOBAL EF CORE CLI TOOL SETUP
 --------------------------------------------------------------------------------
-# Create local tool manifest
-dotnet new tool-manifest
-
-# Install local dotnet-ef tool compatible with .NET 10
-dotnet tool install dotnet-ef --version 10.0.0
+# Note: Local dotnet-tools.json manifest was removed; use global dotnet-ef CLI
+dotnet tool install --global dotnet-ef --version 10.0.0
 
 # Verify installation
-dotnet dotnet-ef --version
+dotnet ef --version
 
 
 4. DATABASE CONNECTION STRING CONFIGURATION
@@ -96,7 +93,7 @@ In TRAMSAPI.Web/appsettings.json:
 # Build Solution
 dotnet build
 
-# Add Migration (run from solution root E:\TRAMS\TRAMSAPI)
+# Add Migration (run from solution root D:\workspace\NavShift\TRAMSAPI)
 dotnet ef migrations add <MigrationName> --project TRAMSAPI.Infrastructure --startup-project TRAMSAPI.Web --output-dir Persistence/Migrations
 
 # Update / Apply Migration to Database
@@ -111,9 +108,20 @@ dotnet ef migrations script --project TRAMSAPI.Infrastructure --startup-project 
 
 7. RUNNING & VERIFYING THE APPLICATION
 --------------------------------------------------------------------------------
-# Run Web API
+# Build & Run Web API
+dotnet build TRAMSAPI.sln -c Release
 dotnet run --project TRAMSAPI.Web
 
-# Swagger UI available at:
-https://localhost:7189/swagger
-http://localhost:5242/swagger
+# Swagger UI & Health Endpoints (from Properties/launchSettings.json):
+https://localhost:7088/swagger
+http://localhost:5292/swagger
+http://localhost:5292/api/health
+
+# Run Frontend (TRAMSUI)
+cd ../TRAMSUI
+npm install
+npm run dev
+npm run build
+
+# Full Manager & A-to-Z Product Specification:
+See: TRAMSAPI/Document/TRAMS_A_to_Z_Project_Document.md
