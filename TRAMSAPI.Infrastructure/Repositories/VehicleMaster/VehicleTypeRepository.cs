@@ -26,8 +26,9 @@ public class VehicleTypeRepository : IVehicleTypeRepository
     {
         return await _context.VehicleTypes
             .Include(t => t.Category)
-            .Where(t => t.TenantId == tenantId && t.Status != VehicleMasterStatus.Deleted)
-            .OrderBy(t => t.TypeName)
+            .Where(t => (t.TenantId == tenantId || t.TenantId == 0) && t.Status != VehicleMasterStatus.Deleted)
+            .OrderByDescending(t => t.TenantId == tenantId)
+            .ThenBy(t => t.TypeName)
             .AsNoTracking()
             .ToListAsync();
     }
@@ -37,7 +38,7 @@ public class VehicleTypeRepository : IVehicleTypeRepository
         return await _context.VehicleTypes
             .Include(t => t.Category)
             .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.VehicleTypeId == id && t.TenantId == tenantId && t.Status != VehicleMasterStatus.Deleted);
+            .FirstOrDefaultAsync(t => t.VehicleTypeId == id && (t.TenantId == tenantId || t.TenantId == 0) && t.Status != VehicleMasterStatus.Deleted);
     }
 
     public async Task<VehicleType> UpdateAsync(VehicleType entity)
@@ -50,11 +51,12 @@ public class VehicleTypeRepository : IVehicleTypeRepository
     public async Task<bool> DeleteAsync(long id, long tenantId)
     {
         var entity = await _context.VehicleTypes
-            .FirstOrDefaultAsync(t => t.VehicleTypeId == id && t.TenantId == tenantId && t.Status != VehicleMasterStatus.Deleted);
+            .FirstOrDefaultAsync(t => t.VehicleTypeId == id && (t.TenantId == tenantId || t.TenantId == 0) && t.Status != VehicleMasterStatus.Deleted);
 
         if (entity == null) return false;
 
         entity.Status = VehicleMasterStatus.Deleted;
+        entity.IsDelete = true;
         await _context.SaveChangesAsync();
         return true;
     }
@@ -63,7 +65,7 @@ public class VehicleTypeRepository : IVehicleTypeRepository
     {
         var query = _context.VehicleTypes
             .Where(t => t.TypeName.ToLower() == typeName.ToLower() &&
-                        t.TenantId == tenantId &&
+                        (t.TenantId == tenantId || t.TenantId == 0) &&
                         t.Status != VehicleMasterStatus.Deleted);
 
         if (excludeId.HasValue)
@@ -76,7 +78,7 @@ public class VehicleTypeRepository : IVehicleTypeRepository
     {
         return await _context.VehicleCategories
             .AnyAsync(c => c.VehicleCategoryId == categoryId &&
-                           c.TenantId == tenantId &&
+                           (c.TenantId == tenantId || c.TenantId == 0) &&
                            c.Status == VehicleMasterStatus.Active);
     }
 }

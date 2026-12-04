@@ -1,0 +1,270 @@
+using Microsoft.Extensions.Logging;
+using TRAMSAPI.Application.DTOs.Common;
+using TRAMSAPI.Application.DTOs.Implements;
+using TRAMSAPI.Application.Interfaces;
+using TRAMSAPI.Domain.Entities;
+
+namespace TRAMSAPI.Application.Services;
+
+public class ImplementationMasterService : BaseService, IImplementationMasterService
+{
+    private readonly IImplementRepository _repo;
+
+    public ImplementationMasterService(IImplementRepository repo, ILogger<ImplementationMasterService> logger)
+        : base(logger)
+    {
+        _repo = repo;
+    }
+
+    public Task<ServiceResult<PagedResultDto<ImplementationMasterDto>>> GetAllAsync(
+        long tenantId,
+        PaginationFilterDto filter,
+        long? vehicleCategoryId = null,
+        bool? isActive = null,
+        CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var (items, total) = await _repo.GetPagedMastersAsync(tenantId, filter, vehicleCategoryId, isActive, ct);
+            var catNames = await _repo.GetCategoryNamesAsync(tenantId, ct);
+
+            var dtos = items.Select(m => MapMaster(m, catNames)).ToList();
+            return ServiceResult<PagedResultDto<ImplementationMasterDto>>.Ok(
+                PagedResultDto<ImplementationMasterDto>.Create(dtos, total, filter.NormalizedPageNumber, filter.NormalizedPageSize));
+        }, "retrieving implementation masters");
+
+    public Task<ServiceResult<ImplementationMasterDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var entity = await _repo.GetMasterByIdAsync(tenantId, id, ct);
+            if (entity == null)
+                return ServiceResult<ImplementationMasterDto>.NotFound($"Implementation master {id} not found.");
+
+            var catNames = await _repo.GetCategoryNamesAsync(tenantId, ct);
+            return ServiceResult<ImplementationMasterDto>.Ok(MapMaster(entity, catNames));
+        }, $"retrieving implementation master {id}");
+
+    public Task<ServiceResult<ImplementationMasterDto>> CreateAsync(
+        long tenantId,
+        long actorUserId,
+        CreateImplementationMasterRequest request,
+        CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var name = request.ImplementationName.Trim();
+            if (await _repo.MasterNameExistsAsync(tenantId, name, ct: ct))
+                return ServiceResult<ImplementationMasterDto>.Conflict($"Implementation '{name}' already exists.");
+
+            if (request.VehicleCategoryId.HasValue && !await _repo.CategoryExistsAsync(tenantId, request.VehicleCategoryId.Value, ct))
+                return ServiceResult<ImplementationMasterDto>.NotFound($"Vehicle category {request.VehicleCategoryId} not found.");
+
+            var entity = new ImplementationMaster
+            {
+                TenantId = tenantId,
+                VehicleCategoryId = request.VehicleCategoryId,
+                ImplementationName = name,
+                Description = NormalizeOptional(request.Description),
+                IsActive = request.IsActive,
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = actorUserId
+            };
+
+            var created = await _repo.AddMasterAsync(entity, ct);
+            var catNames = await _repo.GetCategoryNamesAsync(tenantId, ct);
+            return ServiceResult<ImplementationMasterDto>.Created(MapMaster(created, catNames), "Implementation master created successfully.");
+        }, "creating implementation master");
+
+    public Task<ServiceResult<ImplementationMasterDto>> UpdateAsync(
+        long tenantId,
+        long id,
+        UpdateImplementationMasterRequest request,
+        bool isDeveloper = false,
+        CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var entity = await _repo.GetMasterByIdAsync(tenantId, id, ct);
+            if (entity == null)
+                return ServiceResult<ImplementationMasterDto>.NotFound($"Implementation master {id} not found.");
+
+            if (entity.TenantId == 0 && !isDeveloper)
+                return ServiceResult<ImplementationMasterDto>.Forbidden("Shared global master records (Tenant 0) can only be modified by system administrators.");
+
+            var name = request.ImplementationName.Trim();
+            if (await _repo.MasterNameExistsAsync(tenantId, name, excludeId: id, ct: ct))
+                return ServiceResult<ImplementationMasterDto>.Conflict($"Implementation '{name}' already exists.");
+
+            if (request.VehicleCategoryId.HasValue && !await _repo.CategoryExistsAsync(tenantId, request.VehicleCategoryId.Value, ct))
+                return ServiceResult<ImplementationMasterDto>.NotFound($"Vehicle category {request.VehicleCategoryId} not found.");
+
+            entity.VehicleCategoryId = request.VehicleCategoryId;
+            entity.ImplementationName = name;
+            entity.Description = NormalizeOptional(request.Description);
+            entity.IsActive = request.IsActive;
+
+            await _repo.UpdateMasterAsync(entity, ct);
+            var catNames = await _repo.GetCategoryNamesAsync(tenantId, ct);
+            return ServiceResult<ImplementationMasterDto>.Ok(MapMaster(entity, catNames), "Implementation master updated successfully.");
+        }, $"updating implementation master {id}");
+
+    public Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, bool isDeveloper = false, CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var entity = await _repo.GetMasterByIdAsync(tenantId, id, ct);
+            if (entity == null)
+                return ServiceResult<bool>.NotFound($"Implementation master {id} not found.");
+
+            if (entity.TenantId == 0 && !isDeveloper)
+                return ServiceResult<bool>.Forbidden("Shared global master records (Tenant 0) can only be deleted by system administrators.");
+
+            entity.IsDelete = true;
+            entity.IsActive = false;
+            await _repo.UpdateMasterAsync(entity, ct);
+            return ServiceResult<bool>.Ok(true, "Implementation master deleted successfully.");
+        }, $"deleting implementation master {id}");
+
+    private static ImplementationMasterDto MapMaster(ImplementationMaster m, IReadOnlyDictionary<long, string> catNames) => new()
+    {
+        ImplementationMasterId = m.ImplementationMasterId,
+        TenantId = m.TenantId,
+        VehicleCategoryId = m.VehicleCategoryId,
+        CategoryName = m.VehicleCategoryId.HasValue && catNames.TryGetValue(m.VehicleCategoryId.Value, out var cname) ? cname : null,
+        ImplementationName = m.ImplementationName,
+        Description = m.Description,
+        IsActive = m.IsActive,
+        CreatedAt = m.CreatedAt,
+        CreatedBy = m.CreatedBy
+    };
+}
+
+public class ImplementAssetService : BaseService, IImplementAssetService
+{
+    private readonly IImplementRepository _repo;
+
+    public ImplementAssetService(IImplementRepository repo, ILogger<ImplementAssetService> logger)
+        : base(logger)
+    {
+        _repo = repo;
+    }
+
+    public Task<ServiceResult<PagedResultDto<ImplementAssetDto>>> GetAllAsync(
+        long tenantId,
+        ImplementAssetFilterDto filter,
+        CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var (items, total) = await _repo.GetPagedAssetsAsync(tenantId, filter, ct);
+            var masterNames = await _repo.GetMasterNamesAsync(tenantId, ct);
+
+            var dtos = items.Select(a => MapAsset(a, masterNames)).ToList();
+            return ServiceResult<PagedResultDto<ImplementAssetDto>>.Ok(
+                PagedResultDto<ImplementAssetDto>.Create(dtos, total, filter.NormalizedPageNumber, filter.NormalizedPageSize));
+        }, "retrieving implement assets");
+
+    public Task<ServiceResult<ImplementAssetDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var entity = await _repo.GetAssetByIdAsync(tenantId, id, ct);
+            if (entity == null)
+                return ServiceResult<ImplementAssetDto>.NotFound($"Implement asset {id} not found.");
+
+            var masterNames = await _repo.GetMasterNamesAsync(tenantId, ct);
+            return ServiceResult<ImplementAssetDto>.Ok(MapAsset(entity, masterNames));
+        }, $"retrieving implement asset {id}");
+
+    public Task<ServiceResult<ImplementAssetDto>> CreateAsync(
+        long tenantId,
+        long actorUserId,
+        CreateImplementAssetRequest request,
+        CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var code = request.ImplementCode.Trim().ToUpperInvariant();
+            if (await _repo.AssetCodeExistsAsync(tenantId, code, ct: ct))
+                return ServiceResult<ImplementAssetDto>.Conflict($"Implement code '{code}' already exists.");
+
+            if (request.ImplementMasterId.HasValue &&
+                await _repo.GetMasterByIdAsync(tenantId, request.ImplementMasterId.Value, ct) == null)
+            {
+                return ServiceResult<ImplementAssetDto>.NotFound($"Implementation master {request.ImplementMasterId} not found.");
+            }
+
+            var entity = new ImplementAsset
+            {
+                TenantId = tenantId,
+                ImplementMasterId = request.ImplementMasterId,
+                ImplementCode = code,
+                Name = NormalizeOptional(request.Name),
+                OwnershipType = request.OwnershipType,
+                Status = request.Status,
+                ImageUrl = NormalizeOptional(request.ImageUrl),
+                Description = NormalizeOptional(request.Description),
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = actorUserId
+            };
+
+            var created = await _repo.AddAssetAsync(entity, ct);
+            var masterNames = await _repo.GetMasterNamesAsync(tenantId, ct);
+            return ServiceResult<ImplementAssetDto>.Created(MapAsset(created, masterNames), "Implement asset created successfully.");
+        }, "creating implement asset");
+
+    public Task<ServiceResult<ImplementAssetDto>> UpdateAsync(
+        long tenantId,
+        long id,
+        UpdateImplementAssetRequest request,
+        CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var entity = await _repo.GetAssetByIdAsync(tenantId, id, ct);
+            if (entity == null)
+                return ServiceResult<ImplementAssetDto>.NotFound($"Implement asset {id} not found.");
+
+            var code = request.ImplementCode.Trim().ToUpperInvariant();
+            if (await _repo.AssetCodeExistsAsync(tenantId, code, excludeId: id, ct: ct))
+                return ServiceResult<ImplementAssetDto>.Conflict($"Implement code '{code}' already exists.");
+
+            if (request.ImplementMasterId.HasValue &&
+                await _repo.GetMasterByIdAsync(tenantId, request.ImplementMasterId.Value, ct) == null)
+            {
+                return ServiceResult<ImplementAssetDto>.NotFound($"Implementation master {request.ImplementMasterId} not found.");
+            }
+
+            entity.ImplementMasterId = request.ImplementMasterId;
+            entity.ImplementCode = code;
+            entity.Name = NormalizeOptional(request.Name);
+            entity.OwnershipType = request.OwnershipType;
+            entity.Status = request.Status;
+            entity.ImageUrl = NormalizeOptional(request.ImageUrl);
+            entity.Description = NormalizeOptional(request.Description);
+
+            await _repo.UpdateAssetAsync(entity, ct);
+            var masterNames = await _repo.GetMasterNamesAsync(tenantId, ct);
+            return ServiceResult<ImplementAssetDto>.Ok(MapAsset(entity, masterNames), "Implement asset updated successfully.");
+        }, $"updating implement asset {id}");
+
+    public Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var entity = await _repo.GetAssetByIdAsync(tenantId, id, ct);
+            if (entity == null)
+                return ServiceResult<bool>.NotFound($"Implement asset {id} not found.");
+
+            entity.IsDelete = true;
+            await _repo.UpdateAssetAsync(entity, ct);
+            return ServiceResult<bool>.Ok(true, "Implement asset deleted successfully.");
+        }, $"deleting implement asset {id}");
+
+    private static ImplementAssetDto MapAsset(ImplementAsset a, IReadOnlyDictionary<long, string> masterNames) => new()
+    {
+        ImplementAssetId = a.ImplementAssetId,
+        TenantId = a.TenantId,
+        ImplementMasterId = a.ImplementMasterId,
+        ImplementationName = a.ImplementMasterId.HasValue && masterNames.TryGetValue(a.ImplementMasterId.Value, out var name) ? name : null,
+        ImplementCode = a.ImplementCode,
+        Name = a.Name,
+        OwnershipType = a.OwnershipType,
+        Status = a.Status,
+        ImageUrl = a.ImageUrl,
+        Description = a.Description,
+        CreatedAt = a.CreatedAt,
+        CreatedBy = a.CreatedBy
+    };
+}

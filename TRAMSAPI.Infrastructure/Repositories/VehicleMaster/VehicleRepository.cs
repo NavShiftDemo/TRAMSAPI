@@ -65,7 +65,8 @@ public class VehicleRepository : IVehicleRepository
 
         if (entity == null) return false;
 
-        _context.Vehicles.Remove(entity);
+        entity.IsDelete = true;
+        entity.UpdatedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
         return true;
     }
@@ -85,7 +86,7 @@ public class VehicleRepository : IVehicleRepository
     {
         return await _context.VehicleTypes
             .AnyAsync(t => t.VehicleTypeId == vehicleTypeId &&
-                           t.TenantId == tenantId &&
+                           (t.TenantId == tenantId || t.TenantId == 0) &&
                            t.Status == VehicleMasterStatus.Active);
     }
 
@@ -93,7 +94,7 @@ public class VehicleRepository : IVehicleRepository
     {
         return await _context.VehicleBrands
             .AnyAsync(b => b.VehicleBrandId == vehicleBrandId &&
-                           b.TenantId == tenantId &&
+                           (b.TenantId == tenantId || b.TenantId == 0) &&
                            b.Status == VehicleMasterStatus.Active);
     }
 
@@ -101,7 +102,7 @@ public class VehicleRepository : IVehicleRepository
     {
         return await _context.FuelTypes
             .AnyAsync(f => f.FuelTypeId == fuelTypeId &&
-                           f.TenantId == tenantId &&
+                           (f.TenantId == tenantId || f.TenantId == 0) &&
                            f.Status == VehicleMasterStatus.Active);
     }
 }

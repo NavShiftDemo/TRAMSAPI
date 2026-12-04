@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Expenses;
 using TRAMSAPI.Application.Interfaces;
@@ -5,14 +6,15 @@ using TRAMSAPI.Domain.Entities;
 
 namespace TRAMSAPI.Application.Services;
 
-public class ExpenseService : IExpenseService
+public class ExpenseService : BaseService, IExpenseService
 {
     private readonly IExpenseRepository _repository;
     private readonly ICurrentUser _currentUser;
 
     public ExpenseService(
         IExpenseRepository repository,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        ILogger<ExpenseService> logger) : base(logger)
     {
         _repository = repository;
         _currentUser = currentUser;
@@ -23,30 +25,22 @@ public class ExpenseService : IExpenseService
         {
             if (!_currentUser.TenantId.HasValue)
             {
-                return ServiceResult<PagedResultDto<ExpenseDto>>.Fail(
-                    ServiceErrorType.Unauthorized,
-                    "Tenant context is missing.");
+                return ServiceResult<PagedResultDto<ExpenseDto>>.Unauthorized("Tenant context is missing.");
             }
 
             if (filter.FromDate.HasValue && filter.ToDate.HasValue && filter.FromDate.Value > filter.ToDate.Value)
             {
-                return ServiceResult<PagedResultDto<ExpenseDto>>.Fail(
-                    ServiceErrorType.Validation,
-                    "FromDate cannot be later than ToDate.");
+                return ServiceResult<PagedResultDto<ExpenseDto>>.BadRequest("FromDate cannot be later than ToDate.");
             }
 
-            var pageNumber = Math.Max(1, filter.PageNumber);
-            var pageSize = Math.Clamp(filter.PageSize, 1, 100);
+            var tenantId = ResolveTenantId(filter.TenantId);
+            var (items, totalCount) = await _repository.GetPagedAsync(tenantId, filter);
 
-            var (items, totalCount) = await _repository.GetPagedAsync(_currentUser.TenantId.Value, filter);
-
-            var result = new PagedResultDto<ExpenseDto>
-            {
-                Items = items.Select(MapToDto).ToList(),
-                TotalCount = totalCount,
-                PageNumber = pageNumber,
-                PageSize = pageSize
-            };
+            var result = PagedResultDto<ExpenseDto>.Create(
+                items.Select(MapToDto).ToList(),
+                totalCount,
+                filter.NormalizedPageNumber,
+                filter.NormalizedPageSize);
 
             return ServiceResult<PagedResultDto<ExpenseDto>>.Ok(result);
         }, "fetching expenses");
@@ -56,17 +50,14 @@ public class ExpenseService : IExpenseService
         {
             if (!_currentUser.TenantId.HasValue)
             {
-                return ServiceResult<ExpenseDto>.Fail(
-                    ServiceErrorType.Unauthorized,
-                    "Tenant context is missing.");
+                return ServiceResult<ExpenseDto>.Unauthorized("Tenant context is missing.");
             }
 
-            var expense = await _repository.GetByIdAsync(_currentUser.TenantId.Value, id);
+            var tenantId = ResolveTenantId(null);
+            var expense = await _repository.GetByIdAsync(tenantId, id);
             if (expense == null)
             {
-                return ServiceResult<ExpenseDto>.Fail(
-                    ServiceErrorType.NotFound,
-                    "Expense not found.");
+                return ServiceResult<ExpenseDto>.NotFound("Expense not found.");
             }
 
             return ServiceResult<ExpenseDto>.Ok(MapToDto(expense));
@@ -77,19 +68,16 @@ public class ExpenseService : IExpenseService
         {
             if (!_currentUser.TenantId.HasValue)
             {
-                return ServiceResult<ExpenseSummaryDto>.Fail(
-                    ServiceErrorType.Unauthorized,
-                    "Tenant context is missing.");
+                return ServiceResult<ExpenseSummaryDto>.Unauthorized("Tenant context is missing.");
             }
 
             if (filter.FromDate.HasValue && filter.ToDate.HasValue && filter.FromDate.Value > filter.ToDate.Value)
             {
-                return ServiceResult<ExpenseSummaryDto>.Fail(
-                    ServiceErrorType.Validation,
-                    "FromDate cannot be later than ToDate.");
+                return ServiceResult<ExpenseSummaryDto>.BadRequest("FromDate cannot be later than ToDate.");
             }
 
-            var summary = await _repository.GetSummaryAsync(_currentUser.TenantId.Value, filter);
+            var tenantId = ResolveTenantId(filter.TenantId);
+            var summary = await _repository.GetSummaryAsync(tenantId, filter);
             return ServiceResult<ExpenseSummaryDto>.Ok(summary);
         }, "fetching the expense summary");
 
@@ -98,12 +86,10 @@ public class ExpenseService : IExpenseService
         {
             if (!_currentUser.TenantId.HasValue || !_currentUser.UserId.HasValue)
             {
-                return ServiceResult<ExpenseDto>.Fail(
-                    ServiceErrorType.Unauthorized,
-                    "User or tenant context is missing.");
+                return ServiceResult<ExpenseDto>.Unauthorized("User or tenant context is missing.");
             }
 
-            var tenantId = _currentUser.TenantId.Value;
+            var tenantId = ResolveTenantId(null);
 
             var validationError = await ValidateExpenseReferencesAsync(
                 tenantId,
@@ -115,7 +101,7 @@ public class ExpenseService : IExpenseService
 
             if (validationError != null)
             {
-                return ServiceResult<ExpenseDto>.Fail(ServiceErrorType.Validation, validationError);
+                return ServiceResult<ExpenseDto>.BadRequest(validationError);
             }
 
             var expense = new Expense
@@ -129,15 +115,15 @@ public class ExpenseService : IExpenseService
                 Title = request.Title.Trim(),
                 Amount = request.Amount,
                 PaymentMode = request.PaymentMode.Trim(),
-                VendorName = NormalizeOptionalText(request.VendorName),
-                BillNumber = NormalizeOptionalText(request.BillNumber),
-                Description = NormalizeOptionalText(request.Description),
+                VendorName = NormalizeOptional(request.VendorName),
+                BillNumber = NormalizeOptional(request.BillNumber),
+                Description = NormalizeOptional(request.Description),
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = _currentUser.UserId.Value
             };
 
             var created = await _repository.AddAsync(expense);
-            return ServiceResult<ExpenseDto>.Ok(MapToDto(created), "Expense created successfully.");
+            return ServiceResult<ExpenseDto>.Created(MapToDto(created), "Expense created successfully.");
         }, "creating the expense");
 
     public Task<ServiceResult<ExpenseDto>> UpdateAsync(long id, UpdateExpenseRequestDto request) =>
@@ -145,18 +131,14 @@ public class ExpenseService : IExpenseService
         {
             if (!_currentUser.TenantId.HasValue)
             {
-                return ServiceResult<ExpenseDto>.Fail(
-                    ServiceErrorType.Unauthorized,
-                    "Tenant context is missing.");
+                return ServiceResult<ExpenseDto>.Unauthorized("Tenant context is missing.");
             }
 
-            var tenantId = _currentUser.TenantId.Value;
+            var tenantId = ResolveTenantId(null);
             var expense = await _repository.GetByIdAsync(tenantId, id);
             if (expense == null)
             {
-                return ServiceResult<ExpenseDto>.Fail(
-                    ServiceErrorType.NotFound,
-                    "Expense not found.");
+                return ServiceResult<ExpenseDto>.NotFound("Expense not found.");
             }
 
             var validationError = await ValidateExpenseReferencesAsync(
@@ -169,7 +151,7 @@ public class ExpenseService : IExpenseService
 
             if (validationError != null)
             {
-                return ServiceResult<ExpenseDto>.Fail(ServiceErrorType.Validation, validationError);
+                return ServiceResult<ExpenseDto>.BadRequest(validationError);
             }
 
             expense.ExpenseCategoryId = request.ExpenseCategoryId;
@@ -180,9 +162,9 @@ public class ExpenseService : IExpenseService
             expense.Title = request.Title.Trim();
             expense.Amount = request.Amount;
             expense.PaymentMode = request.PaymentMode.Trim();
-            expense.VendorName = NormalizeOptionalText(request.VendorName);
-            expense.BillNumber = NormalizeOptionalText(request.BillNumber);
-            expense.Description = NormalizeOptionalText(request.Description);
+            expense.VendorName = NormalizeOptional(request.VendorName);
+            expense.BillNumber = NormalizeOptional(request.BillNumber);
+            expense.Description = NormalizeOptional(request.Description);
 
             await _repository.UpdateAsync(expense);
 
@@ -195,37 +177,26 @@ public class ExpenseService : IExpenseService
         {
             if (!_currentUser.TenantId.HasValue)
             {
-                return ServiceResult<bool>.Fail(
-                    ServiceErrorType.Unauthorized,
-                    "Tenant context is missing.");
+                return ServiceResult<bool>.Unauthorized("Tenant context is missing.");
             }
 
-            var expense = await _repository.GetByIdAsync(_currentUser.TenantId.Value, id);
+            var tenantId = ResolveTenantId(null);
+            var expense = await _repository.GetByIdAsync(tenantId, id);
             if (expense == null)
             {
-                return ServiceResult<bool>.Fail(
-                    ServiceErrorType.NotFound,
-                    "Expense not found.");
+                return ServiceResult<bool>.NotFound("Expense not found.");
             }
 
             await _repository.DeleteAsync(expense);
             return ServiceResult<bool>.Ok(true, "Expense deleted successfully.");
         }, "deleting the expense");
 
-    private static async Task<ServiceResult<T>> ExecuteAsync<T>(
-        Func<Task<ServiceResult<T>>> operation,
-        string operationDescription)
+    private long ResolveTenantId(long? requestedTenantId)
     {
-        try
-        {
-            return await operation();
-        }
-        catch (Exception)
-        {
-            return ServiceResult<T>.Fail(
-                ServiceErrorType.InternalError,
-                $"An unexpected error occurred while {operationDescription}.");
-        }
+        var effective = requestedTenantId ?? _currentUser.RequestedHeaderTenantId;
+        return effective is > 0 && _currentUser.IsInRole("Developer")
+            ? effective.Value
+            : _currentUser.TenantId!.Value;
     }
 
     private async Task<string?> ValidateExpenseReferencesAsync(
@@ -242,8 +213,6 @@ public class ExpenseService : IExpenseService
             return "Invalid expense category.";
         }
 
-        // Allow retaining an already-assigned category on update even if later deactivated,
-        // but require newly selected categories to be active.
         if (!category.IsActive && expenseCategoryId != currentCategoryId)
         {
             return "Selected expense category is inactive.";
@@ -279,9 +248,6 @@ public class ExpenseService : IExpenseService
 
         return null;
     }
-
-    private static string? NormalizeOptionalText(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static ExpenseDto MapToDto(Expense expense) => new()
     {

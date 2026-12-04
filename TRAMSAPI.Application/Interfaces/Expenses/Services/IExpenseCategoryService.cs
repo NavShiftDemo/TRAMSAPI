@@ -5,7 +5,7 @@ namespace TRAMSAPI.Application.Interfaces;
 
 public interface IExpenseCategoryService
 {
-    Task<ServiceResult<IReadOnlyList<ExpenseCategoryDto>>> GetAllAsync(ExpenseCategoryFilterDto filter);
+    Task<ServiceResult<PagedResultDto<ExpenseCategoryDto>>> GetAllAsync(ExpenseCategoryFilterDto filter);
     Task<ServiceResult<ExpenseCategoryDto>> GetByIdAsync(long id);
     Task<ServiceResult<ExpenseCategoryDto>> CreateAsync(CreateExpenseCategoryRequestDto request);
     Task<ServiceResult<ExpenseCategoryDto>> UpdateAsync(long id, UpdateExpenseCategoryRequestDto request);

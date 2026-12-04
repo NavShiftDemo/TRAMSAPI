@@ -31,8 +31,8 @@ public class EmailNotificationService : IOtpNotificationService
         var senderPassword = _configuration["SmtpSettings:SenderPassword"] ?? string.Empty;
         var senderName = _configuration["SmtpSettings:SenderName"] ?? "TRAMS Support";
 
-        // Remove any spaces and ensure lowercase for Google's app password
-        senderPassword = senderPassword.Replace(" ", "").Trim().ToLowerInvariant();
+        // Trim whitespace from app password without changing case
+        senderPassword = senderPassword.Replace(" ", "").Trim();
 
         // Fallback: If credentials are not configured yet, log to console
         if (string.IsNullOrWhiteSpace(senderEmail) || string.IsNullOrWhiteSpace(senderPassword))
@@ -51,8 +51,15 @@ public class EmailNotificationService : IOtpNotificationService
             message.Subject = purpose switch
             {
                 Purpose.RESET_PASSWORD => "TRAMS - Password Reset Verification Code",
-                Purpose.VERIFY_EMAIL => "TRAMS - Email Verification Code",
+                Purpose.VERIFY_EMAIL => "TRAMS - Organization Email Verification Code",
                 _ => "TRAMS - Verification Code"
+            };
+
+            var introText = purpose switch
+            {
+                Purpose.VERIFY_EMAIL => "Welcome to TRAMS! Your one-time verification code (OTP) to activate your organization and owner account is:",
+                Purpose.RESET_PASSWORD => "Your one-time verification code (OTP) for password reset is:",
+                _ => "Your one-time verification code (OTP) is:"
             };
 
             var htmlBody = $@"
@@ -62,7 +69,7 @@ public class EmailNotificationService : IOtpNotificationService
   <div style='max-width: 500px; margin: auto; background: #ffffff; padding: 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);'>
     <h2 style='color: #2c3e50; text-align: center; margin-top: 0;'>TRAMS Security Verification</h2>
     <p style='color: #555; font-size: 15px;'>Hello,</p>
-    <p style='color: #555; font-size: 15px;'>Your one-time verification code (OTP) for password reset is:</p>
+    <p style='color: #555; font-size: 15px;'>{introText}</p>
     <div style='text-align: center; margin: 25px 0;'>
       <span style='font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #1a73e8; background: #e8f0fe; padding: 12px 24px; border-radius: 6px; display: inline-block;'>{otpCode}</span>
     </div>
@@ -75,20 +82,29 @@ public class EmailNotificationService : IOtpNotificationService
 
             message.Body = new TextPart(TextFormat.Html) { Text = htmlBody };
 
-            using var client = new SmtpClient();
+            using var client = new SmtpClient
+            {
+                Timeout = 10000
+            };
+            using var smtpCts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
 
             // Gmail: STARTTLS on 587, or SSL on 465
             var socketOption = port == 465
                 ? SecureSocketOptions.SslOnConnect
                 : SecureSocketOptions.StartTls;
 
-            await client.ConnectAsync(host, port, socketOption);
-            await client.AuthenticateAsync(senderEmail, senderPassword);
-            await client.SendAsync(message);
-            await client.DisconnectAsync(true);
+            await client.ConnectAsync(host, port, socketOption, smtpCts.Token);
+            await client.AuthenticateAsync(senderEmail, senderPassword, smtpCts.Token);
+            await client.SendAsync(message, smtpCts.Token);
+            await client.DisconnectAsync(true, smtpCts.Token);
 
             _logger.LogInformation(">>> [EMAIL SENT] OTP successfully delivered to {Destination}", destination);
             return true;
+        }
+        catch (OperationCanceledException ex)
+        {
+            _logger.LogError(ex, ">>> [EMAIL TIMEOUT] Timed out delivering OTP email to {Destination} via {Host}:{Port}", destination, host, port);
+            return false;
         }
         catch (Exception ex)
         {

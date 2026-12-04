@@ -84,7 +84,7 @@ public class ExpenseRepository : IExpenseRepository
         ExecuteAsync(
             () => _context.ExpenseCategories
                 .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.ExpenseCategoryId == expenseCategoryId),
+                .FirstOrDefaultAsync(c => (c.TenantId == tenantId || c.TenantId == 0) && c.ExpenseCategoryId == expenseCategoryId),
             nameof(GetCategoryAsync),
             tenantId);
 
@@ -122,7 +122,13 @@ public class ExpenseRepository : IExpenseRepository
     public Task DeleteAsync(Expense expense) =>
         ExecuteAsync(async () =>
         {
-            _context.Expenses.Remove(expense);
+            if (_context.Entry(expense).State == EntityState.Detached)
+            {
+                _context.Expenses.Attach(expense);
+            }
+
+            expense.IsDelete = true;
+            _context.Entry(expense).Property(e => e.IsDelete).IsModified = true;
             await _context.SaveChangesAsync();
         }, nameof(DeleteAsync), expense.TenantId);
 

@@ -41,5 +41,12 @@ public class VehicleCategoryConfiguration : IEntityTypeConfiguration<VehicleCate
         builder.Property(e => e.CreatedBy)
                .HasColumnName("created_by")
                .IsRequired();
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

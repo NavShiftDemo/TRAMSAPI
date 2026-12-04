@@ -1,7 +1,7 @@
-
 using Microsoft.EntityFrameworkCore;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Domain.Entities;
+using TRAMSAPI.Domain.Enums;
 using TRAMSAPI.Infrastructure.Persistence;
 
 namespace TRAMSAPI.Infrastructure.Repositories;
@@ -15,68 +15,149 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
         _context = context;
     }
 
-    public async Task<bool> CompanyEmailExistsAsync(string email)
+    public async Task<bool> CompanyEmailExistsAsync(string email, CancellationToken cancellationToken = default)
     {
-        string normalizedEmail = email.Trim().ToLower();
+        var normalizedEmail = email.Trim().ToLowerInvariant();
 
         return await _context.TenantMasters.AnyAsync(t =>
             t.CompanyEmail != null &&
-            t.CompanyEmail.Trim().ToLower() == normalizedEmail);
+            t.CompanyEmail.Trim().ToLower() == normalizedEmail,
+            cancellationToken);
     }
 
-    public async Task<bool> OwnerEmailExistsAsync(string email)
+    public async Task<bool> OwnerEmailExistsAsync(string email, CancellationToken cancellationToken = default)
     {
-        string normalizedEmail = email.Trim().ToLower();
+        var normalizedEmail = email.Trim().ToLowerInvariant();
 
         return await _context.Users.AnyAsync(u =>
             u.Email != null &&
-            u.Email.Trim().ToLower() == normalizedEmail);
+            u.Email.Trim().ToLower() == normalizedEmail,
+            cancellationToken);
     }
 
     public async Task RegisterAsync(
         TenantMaster tenant,
         User owner,
         Role ownerRole,
-        UserRoleMapping userRoleMapping)
+        UserRoleMapping userRoleMapping,
+        UserOtpVerification otpVerification,
+        CancellationToken cancellationToken = default)
     {
-        await using var transaction =
-            await _context.Database.BeginTransactionAsync();
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
-            // 1. Save tenant and generate TenantId
-            await _context.TenantMasters.AddAsync(tenant);
-            await _context.SaveChangesAsync();
+            // 1. Create inactive Tenant to generate TenantId
+            await _context.TenantMasters.AddAsync(tenant, cancellationToken);
+            await _context.SaveChangesAsync(cancellationToken);
 
-            // 2. Create owner under the new tenant
+            // 2. Create inactive Owner user, default Owner role, role mapping & OTP in one batch via navigations
             owner.TenantId = tenant.TenantId;
-            await _context.Users.AddAsync(owner);
-
-            // 3. Create Owner role under the same tenant
             ownerRole.TenantId = tenant.TenantId;
-            await _context.Roles.AddAsync(ownerRole);
-
-            await _context.SaveChangesAsync();
-
-            // 4. Link owner to the Owner role
             userRoleMapping.TenantId = tenant.TenantId;
-            userRoleMapping.UserId = owner.UserId;
-            userRoleMapping.RoleId = ownerRole.RoleId;
-            userRoleMapping.CreatedBy = owner.UserId;
+            userRoleMapping.User = owner;
+            userRoleMapping.Role = ownerRole;
+            otpVerification.User = owner;
 
-            await _context.UserRoleMappings.AddAsync(userRoleMapping);
+            await _context.Users.AddAsync(owner, cancellationToken);
+            await _context.Roles.AddAsync(ownerRole, cancellationToken);
+            await _context.UserRoleMappings.AddAsync(userRoleMapping, cancellationToken);
+            await _context.UserOtpVerifications.AddAsync(otpVerification, cancellationToken);
 
-            // 5. Record the first owner as tenant creator
-            tenant.CreatedBy = owner.UserId;
-
-            await _context.SaveChangesAsync();
-
-            // 6. Complete registration
-            await transaction.CommitAsync();
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch
         {
-            await transaction.RollbackAsync();
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<User?> GetOwnerByEmailAsync(string email, CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        return await _context.Users
+            .AsNoTracking()
+            .Include(u => u.Tenant)
+            .FirstOrDefaultAsync(u =>
+                u.Email != null &&
+                u.Email.Trim().ToLower() == normalizedEmail,
+                cancellationToken);
+    }
+
+    public async Task<UserOtpVerification?> GetLatestEmailVerificationOtpAsync(long userId, CancellationToken cancellationToken = default)
+    {
+        return await _context.UserOtpVerifications
+            .Where(o => o.UserId == userId && o.Purpose == Purpose.VERIFY_EMAIL)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task SaveEmailVerificationOtpAsync(UserOtpVerification otp, CancellationToken cancellationToken = default)
+    {
+        var pending = await _context.UserOtpVerifications
+            .Where(o => o.UserId == otp.UserId && o.Purpose == Purpose.VERIFY_EMAIL && !o.IsVerified)
+            .ToListAsync(cancellationToken);
+
+        foreach (var item in pending)
+        {
+            item.AttemptCount = 3;
+        }
+
+        await _context.UserOtpVerifications.AddAsync(otp, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task UpdateOtpAsync(UserOtpVerification otp, CancellationToken cancellationToken = default)
+    {
+        _context.UserOtpVerifications.Update(otp);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task ActivateTenantAndOwnerAsync(
+        long tenantId,
+        long userId,
+        long? otpId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var tenant = await _context.TenantMasters.FirstOrDefaultAsync(t => t.TenantId == tenantId, cancellationToken);
+            if (tenant != null)
+            {
+                tenant.IsActive = true;
+                tenant.CreatedBy ??= userId;
+                tenant.UpdatedAt = DateTime.UtcNow;
+                tenant.UpdatedBy = userId;
+            }
+
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
+            if (user != null)
+            {
+                user.IsActive = true;
+                user.CreatedBy ??= userId;
+                user.UpdatedAt = DateTime.UtcNow;
+                user.UpdatedBy = userId;
+            }
+
+            if (otpId.HasValue)
+            {
+                var otp = await _context.UserOtpVerifications.FirstOrDefaultAsync(o => o.OtpId == otpId.Value, cancellationToken);
+                if (otp != null)
+                {
+                    otp.IsVerified = true;
+                }
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
             throw;
         }
     }

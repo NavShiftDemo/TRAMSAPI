@@ -63,5 +63,12 @@ public class AccountNumberConfiguration : IEntityTypeConfiguration<AccountNumber
                .WithMany(u => u.AccountNumbers)
                .HasForeignKey(e => e.UserId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

@@ -44,5 +44,12 @@ public class SalaryConfigConfiguration : IEntityTypeConfiguration<SalaryConfig>
                .WithMany(u => u.SalaryConfigs)
                .HasForeignKey(e => e.UserId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

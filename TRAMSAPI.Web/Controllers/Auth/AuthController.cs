@@ -3,108 +3,82 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using TRAMSAPI.Application.DTOs.Auth;
 using TRAMSAPI.Application.Interfaces;
+using TRAMSAPI.Web.Common;
 
 namespace TRAMSAPI.Web.Controllers.Auth;
 
-[ApiController]
 [Route("api/auth")]
-[AllowAnonymous]
-public class AuthController : ControllerBase
+public class AuthController : ApiControllerBase
 {
     private readonly IAuthService _authService;
 
-    public AuthController(IAuthService authService)
+    public AuthController(IAuthService authService, ICurrentUser currentUser)
+        : base(currentUser)
     {
         _authService = authService;
     }
 
-    /// <summary>
-    /// Authenticates user and returns JWT token.
-    /// </summary>
     [HttpPost("login")]
+    [AllowAnonymous]
     [EnableRateLimiting("LoginLimiter")]
-    public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
+    public async Task<IActionResult> Login([FromBody] LoginRequestDto request, CancellationToken cancellationToken)
     {
-        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
-        var deviceInfo = Request.Headers.UserAgent.ToString();
+        var result = await _authService.LoginAsync(
+            request,
+            CurrentUser.IpAddress,
+            CurrentUser.DeviceInfo,
+            cancellationToken);
 
-        var response = await _authService.LoginAsync(request, ipAddress, deviceInfo);
-
-        if (response == null)
-        {
-            return Unauthorized(new
-            {
-                message = "Invalid email or password."
-            });
-        }
-
-        return Ok(response);
+        return FromServiceResult(result);
     }
 
-    /// <summary>
-    /// Sends OTP for password reset to registered email.
-    /// </summary>
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        var result = await _authService.LogoutAsync(cancellationToken);
+        return FromServiceResult(result);
+    }
+
+    [HttpGet("me")]
+    public async Task<IActionResult> Me(CancellationToken cancellationToken)
+    {
+        var result = await _authService.GetCurrentProfileAsync(cancellationToken);
+        return FromServiceResult(result);
+    }
+
     [HttpPost("forgot-password")]
-    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequestDto request)
+    [AllowAnonymous]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequestDto request, CancellationToken cancellationToken)
     {
-        var result = await _authService.ForgotPasswordAsync(request);
-
-        if (!result.Success)
-        {
-            return BadRequest(new
-            {
-                message = result.Message
-            });
-        }
-
-        return Ok(new
-        {
-            message = result.Message
-        });
+        var result = await _authService.ForgotPasswordAsync(request, cancellationToken);
+        return FromServiceResult(result);
     }
 
-    /// <summary>
-    /// Verifies the OTP code entered by the user.
-    /// </summary>
     [HttpPost("verify-otp")]
-    public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequestDto request)
+    [AllowAnonymous]
+    public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequestDto request, CancellationToken cancellationToken)
     {
-        var result = await _authService.VerifyOtpAsync(request);
-
-        if (!result.Success)
-        {
-            return BadRequest(new
-            {
-                message = result.Message
-            });
-        }
-
-        return Ok(new
-        {
-            message = result.Message,
-            resetToken = result.ResetToken
-        });
+        var result = await _authService.VerifyOtpAsync(request, cancellationToken);
+        return FromServiceResult(result);
     }
 
-    /// <summary>
-    /// Resets the user's password using the verified reset token.
-    /// </summary>
     [HttpPost("reset-password")]
-    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequestDto request)
+    [AllowAnonymous]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequestDto request, CancellationToken cancellationToken)
     {
-        var result = await _authService.ResetPasswordAsync(request);
+        var result = await _authService.ResetPasswordAsync(request, cancellationToken);
+        return FromServiceResult(result);
+    }
 
-        if (!result.Success)
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequestDto request, CancellationToken cancellationToken)
+    {
+        if (!TryResolveUserId(out var userId, out var error))
         {
-            return BadRequest(new
-            {
-                message = result.Message
-            });
+            return error!;
         }
 
-        return Ok(new
-        {
-            message = result.Message
-        });
+        var result = await _authService.ChangePasswordAsync(userId, request, cancellationToken);
+        return FromServiceResult(result);
     }
 }

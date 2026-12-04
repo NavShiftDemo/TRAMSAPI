@@ -52,5 +52,12 @@ public class UserRoleMappingConfiguration : IEntityTypeConfiguration<UserRoleMap
                .WithMany(r => r.UserRoleMappings)
                .HasForeignKey(e => e.RoleId)
                .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

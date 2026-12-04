@@ -1,16 +1,32 @@
-using System.Linq.Expressions;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Domain.Common;
 using TRAMSAPI.Domain.Entities;
+using TRAMSAPI.Domain.Enums;
 using TRAMSAPI.Infrastructure.Persistence.Seeds;
 
 namespace TRAMSAPI.Infrastructure.Persistence;
 
 public class ApplicationDbContext : DbContext
 {
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+    private static readonly HashSet<string> SensitiveAuditProperties = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(User.PasswordHash),
+        nameof(User.ProfileImage),
+        nameof(UserOtpVerification.OtpHash)
+    };
+
+    private readonly ICurrentUser? _currentUser;
+    private bool _isSavingAudit;
+
+    public ApplicationDbContext(
+        DbContextOptions<ApplicationDbContext> options,
+        ICurrentUser? currentUser = null)
         : base(options)
     {
+        _currentUser = currentUser;
     }
 
     // Multi-Tenancy & Identity
@@ -60,35 +76,247 @@ public class ApplicationDbContext : DbContext
         // Store all TRAMS tables inside the PostgreSQL 'trams' schema
         modelBuilder.HasDefaultSchema("trams");
 
-        // Apply all individual entity configuration files from this assembly
+        // Apply all individual entity configuration files from this assembly (including explicit soft-delete filters)
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
-
-        // Uniformly configure is_delete column and global query filter for all ISoftDeletable entities
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
-        {
-            if (!typeof(ISoftDeletable).IsAssignableFrom(entityType.ClrType))
-                continue;
-
-            modelBuilder.Entity(entityType.ClrType)
-                .Property<bool>(nameof(ISoftDeletable.IsDelete))
-                .HasColumnName("is_delete")
-                .HasDefaultValue(false)
-                .IsRequired();
-
-            var parameter = Expression.Parameter(entityType.ClrType, "e");
-            var property = Expression.Property(parameter, nameof(ISoftDeletable.IsDelete));
-            var filter = Expression.Lambda(Expression.Not(property), parameter);
-            modelBuilder.Entity(entityType.ClrType).HasQueryFilter(filter);
-        }
-
-        // Align required User navigation filter on UserOtpVerification with User's soft-delete filter
-        modelBuilder.Entity<UserOtpVerification>()
-            .HasQueryFilter(o => o.User != null && !o.User.IsDelete);
 
         // Seed data for Table Master (TableList) from separate seed data file
         TableListSeedData.Seed(modelBuilder);
 
         // Seed initial Tenant, Developer Role, Admin User and UserRoleMapping
         UserSeedData.Seed(modelBuilder);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        if (_isSavingAudit)
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        ApplySoftDeleteRules();
+        var pendingAudits = CapturePendingAuditEntries();
+        var affectedRows = base.SaveChanges(acceptAllChangesOnSuccess);
+
+        if (pendingAudits.Count > 0)
+        {
+            var auditRows = BuildAuditEntities(pendingAudits);
+            _isSavingAudit = true;
+            try
+            {
+                DataAudits.AddRange(auditRows);
+                base.SaveChanges(acceptAllChangesOnSuccess);
+            }
+            finally
+            {
+                _isSavingAudit = false;
+            }
+        }
+
+        return affectedRows;
+    }
+
+    public override async Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        if (_isSavingAudit)
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        ApplySoftDeleteRules();
+        var pendingAudits = CapturePendingAuditEntries();
+        var affectedRows = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
+        if (pendingAudits.Count > 0)
+        {
+            var auditRows = BuildAuditEntities(pendingAudits);
+            _isSavingAudit = true;
+            try
+            {
+                await DataAudits.AddRangeAsync(auditRows, cancellationToken);
+                await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            }
+            finally
+            {
+                _isSavingAudit = false;
+            }
+        }
+
+        return affectedRows;
+    }
+
+    private void ApplySoftDeleteRules()
+    {
+        foreach (var entry in ChangeTracker.Entries<ISoftDeletable>())
+        {
+            if (entry.State != EntityState.Deleted) continue;
+
+            if (entry.Entity is Role role && role.IsSystemRole)
+                throw new InvalidOperationException($"System role '{role.RoleName}' cannot be deleted.");
+
+            if (entry.Entity is User user && user.IsSystemUser)
+                throw new InvalidOperationException($"System user '{user.Name}' cannot be deleted.");
+
+            entry.State = EntityState.Modified;
+            entry.Entity.IsDelete = true;
+
+            switch (entry.Entity)
+            {
+                case FuelType fuelType:
+                    fuelType.Status = VehicleMasterStatus.Deleted;
+                    break;
+                case VehicleBrand brand:
+                    brand.Status = VehicleMasterStatus.Deleted;
+                    break;
+                case VehicleCategory category:
+                    category.Status = VehicleMasterStatus.Deleted;
+                    break;
+                case VehicleType vehicleType:
+                    vehicleType.Status = VehicleMasterStatus.Deleted;
+                    break;
+            }
+        }
+    }
+
+    private List<PendingAuditEntry> CapturePendingAuditEntries()
+    {
+        ChangeTracker.DetectChanges();
+        var list = new List<PendingAuditEntry>();
+
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.Entity is DataAudit or ErrorLog or TableList or UserOtpVerification or UserLoginHistory)
+                continue;
+
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+                continue;
+
+            var tableName = entry.Metadata.GetTableName() ?? entry.Metadata.ClrType.Name;
+            if (tableName.Length > 150) tableName = tableName[..150];
+
+            var action = ResolveAuditAction(entry);
+            var oldValues = new Dictionary<string, object?>();
+            var newValues = new Dictionary<string, object?>();
+            var changedColumns = new List<string>();
+
+            foreach (var prop in entry.Properties)
+            {
+                var propName = prop.Metadata.Name;
+                if (SensitiveAuditProperties.Contains(propName))
+                    continue;
+
+                var colName = prop.Metadata.GetColumnName() ?? propName;
+
+                switch (entry.State)
+                {
+                    case EntityState.Added:
+                        newValues[colName] = prop.CurrentValue;
+                        break;
+
+                    case EntityState.Deleted:
+                        oldValues[colName] = prop.OriginalValue;
+                        break;
+
+                    case EntityState.Modified:
+                        if (!Equals(prop.OriginalValue, prop.CurrentValue))
+                        {
+                            changedColumns.Add(colName);
+                            oldValues[colName] = prop.OriginalValue;
+                            newValues[colName] = prop.CurrentValue;
+                        }
+                        break;
+                }
+            }
+
+            if (entry.State == EntityState.Modified && changedColumns.Count == 0)
+                continue;
+
+            long? tenantId = _currentUser?.TenantId;
+            if (!tenantId.HasValue)
+            {
+                var tenantProp = entry.Properties.FirstOrDefault(p => p.Metadata.Name == "TenantId");
+                if (tenantProp?.CurrentValue is long tid)
+                    tenantId = tid;
+            }
+
+            var joinedColumns = changedColumns.Count > 0 ? string.Join(",", changedColumns) : null;
+            if (joinedColumns is { Length: > 500 }) joinedColumns = joinedColumns[..500];
+
+            list.Add(new PendingAuditEntry
+            {
+                Entry = entry,
+                TenantId = tenantId,
+                UserId = _currentUser?.UserId,
+                TableName = tableName,
+                Action = action,
+                OldValuesJson = oldValues.Count > 0 ? JsonSerializer.Serialize(oldValues) : null,
+                NewValuesJson = newValues.Count > 0 ? JsonSerializer.Serialize(newValues) : null,
+                ChangedColumns = joinedColumns
+            });
+        }
+
+        return list;
+    }
+
+    private static List<DataAudit> BuildAuditEntities(List<PendingAuditEntry> pendingEntries)
+    {
+        var now = DateTime.UtcNow;
+        var audits = new List<DataAudit>(pendingEntries.Count);
+
+        foreach (var pending in pendingEntries)
+        {
+            var pkValues = pending.Entry.Metadata.FindPrimaryKey()?.Properties
+                .Select(p => pending.Entry.Property(p.Name).CurrentValue?.ToString() ?? string.Empty)
+                .ToList();
+
+            var recordId = pkValues is { Count: > 0 } ? string.Join(",", pkValues) : "0";
+            if (recordId.Length > 100) recordId = recordId[..100];
+
+            audits.Add(new DataAudit
+            {
+                TenantId = pending.TenantId,
+                TableName = pending.TableName,
+                RecordId = recordId,
+                Action = pending.Action,
+                OldValues = pending.OldValuesJson,
+                NewValues = pending.NewValuesJson,
+                ChangedColumns = pending.ChangedColumns,
+                UserId = pending.UserId,
+                Timestamp = now
+            });
+        }
+
+        return audits;
+    }
+
+    private static AuditActionType ResolveAuditAction(EntityEntry entry)
+    {
+        if (entry.State == EntityState.Added)
+            return AuditActionType.INSERT;
+
+        if (entry.State == EntityState.Deleted)
+            return AuditActionType.DELETE;
+
+        if (entry.Entity is ISoftDeletable)
+        {
+            var isDeleteProp = entry.Property(nameof(ISoftDeletable.IsDelete));
+            if (isDeleteProp.IsModified && isDeleteProp.CurrentValue is true)
+                return AuditActionType.DELETE;
+        }
+
+        return AuditActionType.UPDATE;
+    }
+
+    private sealed class PendingAuditEntry
+    {
+        public required EntityEntry Entry { get; init; }
+        public long? TenantId { get; init; }
+        public long? UserId { get; init; }
+        public required string TableName { get; init; }
+        public AuditActionType Action { get; init; }
+        public string? OldValuesJson { get; init; }
+        public string? NewValuesJson { get; init; }
+        public string? ChangedColumns { get; init; }
     }
 }

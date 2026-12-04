@@ -16,5 +16,5 @@ public class DataAudit
     public string? NewValues { get; set; } // JSON serialized new data
     public string? ChangedColumns { get; set; }
     public long? UserId { get; set; }
-    public DateTime Timestamp { get; set; } = DateTime.Now;
+    public DateTime Timestamp { get; set; } = DateTime.UtcNow;
 }

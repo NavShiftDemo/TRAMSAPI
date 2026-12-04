@@ -20,7 +20,7 @@ public class User : ISoftDeletable
     public bool IsSystemUser { get; set; } = false;
     public bool IsActive { get; set; } = true;
     public bool IsDelete { get; set; } = false;
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public long? CreatedBy { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public long? UpdatedBy { get; set; }

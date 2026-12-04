@@ -68,5 +68,12 @@ public class VehicleMaintenanceRecordConfiguration : IEntityTypeConfiguration<Ve
                .WithMany(m => m.MaintenanceRecords)
                .HasForeignKey(e => e.MaintenanceTypeId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

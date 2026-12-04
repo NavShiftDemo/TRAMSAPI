@@ -43,5 +43,12 @@ public class MenuActionMappingConfiguration : IEntityTypeConfiguration<MenuActio
                .WithMany(a => a.MenuActionMappings)
                .HasForeignKey(e => e.ActionId)
                .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

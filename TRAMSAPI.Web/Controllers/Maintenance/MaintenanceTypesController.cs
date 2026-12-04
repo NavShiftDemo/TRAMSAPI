@@ -1,13 +1,11 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.MaintenanceTypes;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Web.Common;
 
 namespace TRAMSAPI.Web.Controllers.Maintenance;
 
-[ApiController]
-[Authorize]
 [Route("api/maintenance-types")]
 public class MaintenanceTypesController : ApiControllerBase
 {
@@ -23,14 +21,14 @@ public class MaintenanceTypesController : ApiControllerBase
 
     [HttpGet]
     public async Task<IActionResult> GetAll(
-        [FromQuery] long? tenantId,
+        [FromQuery] PaginationFilterDto filter,
         [FromQuery] bool? isActive,
         CancellationToken cancellationToken)
     {
-        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+        if (!TryResolveTenantId(filter.TenantId, out var resolvedTenantId, out var error))
             return error!;
 
-        var result = await _maintenanceTypeService.GetAllAsync(resolvedTenantId, isActive, cancellationToken);
+        var result = await _maintenanceTypeService.GetAllAsync(resolvedTenantId, isActive, filter, cancellationToken);
         return FromServiceResult(result);
     }
 
@@ -51,7 +49,7 @@ public class MaintenanceTypesController : ApiControllerBase
         [FromBody] CreateMaintenanceTypeRequest request,
         CancellationToken cancellationToken)
     {
-        if (!TryResolveTenantAndUser(request.TenantId, out var resolvedTenantId, out var resolvedUserId, out var error))
+        if (!TryResolveMasterWriteContext(request.TenantId, out var resolvedTenantId, out var resolvedUserId, out var error))
             return error!;
 
         request.TenantId = resolvedTenantId;
@@ -71,8 +69,14 @@ public class MaintenanceTypesController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var existing = await _maintenanceTypeService.GetByIdAsync(id, cancellationToken);
-        if (existing.Response.Data != null && !TryResolveTenantId(existing.Response.Data.TenantId, out _, out var error))
-            return error!;
+        if (existing.Response.Data != null)
+        {
+            if (existing.Response.Data.TenantId == 0 && !IsDeveloper)
+                return FailResponse(StatusCodes.Status403Forbidden, "Shared global master records (Tenant 0) can only be modified by system administrators.");
+
+            if (!TryResolveTenantId(existing.Response.Data.TenantId, out _, out var error))
+                return error!;
+        }
 
         var result = await _maintenanceTypeService.UpdateAsync(id, request, cancellationToken);
         return FromServiceResult(result);
@@ -84,8 +88,14 @@ public class MaintenanceTypesController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var existing = await _maintenanceTypeService.GetByIdAsync(id, cancellationToken);
-        if (existing.Response.Data != null && !TryResolveTenantId(existing.Response.Data.TenantId, out _, out var error))
-            return error!;
+        if (existing.Response.Data != null)
+        {
+            if (existing.Response.Data.TenantId == 0 && !IsDeveloper)
+                return FailResponse(StatusCodes.Status403Forbidden, "Shared global master records (Tenant 0) can only be deleted by system administrators.");
+
+            if (!TryResolveTenantId(existing.Response.Data.TenantId, out _, out var error))
+                return error!;
+        }
 
         var result = await _maintenanceTypeService.DeleteAsync(id, cancellationToken);
         return FromServiceResult(result);

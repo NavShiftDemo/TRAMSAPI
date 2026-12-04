@@ -23,7 +23,7 @@ public class Vehicle : ISoftDeletable
     public string? ImageUrl { get; set; }
     public string? Description { get; set; }
     public bool IsDelete { get; set; } = false;
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public long CreatedBy { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public long? UpdatedBy { get; set; }

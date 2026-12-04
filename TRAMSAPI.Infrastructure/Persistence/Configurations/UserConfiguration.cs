@@ -41,6 +41,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
                .HasColumnName("address")
                .HasMaxLength(255);
 
+        builder.Property(e => e.ProfileImage)
+               .HasColumnName("profile_image");
+
         builder.Property(e => e.ProfileImageMime)
                .HasColumnName("profile_image_mime")
                .HasMaxLength(100);
@@ -75,5 +78,12 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
                .WithMany(t => t.Users)
                .HasForeignKey(e => e.TenantId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

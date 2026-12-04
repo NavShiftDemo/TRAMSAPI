@@ -1,13 +1,11 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.VehicleMaintenanceRecords;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Web.Common;
 
 namespace TRAMSAPI.Web.Controllers.Maintenance;
 
-[ApiController]
-[Authorize]
 [Route("api/vehicle-maintenance-records")]
 public class VehicleMaintenanceRecordsController : ApiControllerBase
 {
@@ -23,14 +21,14 @@ public class VehicleMaintenanceRecordsController : ApiControllerBase
 
     [HttpGet]
     public async Task<IActionResult> GetAll(
-        [FromQuery] long? tenantId,
+        [FromQuery] PaginationFilterDto filter,
         [FromQuery] long? vehicleId,
         [FromQuery] long? maintenanceTypeId,
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,
         CancellationToken cancellationToken)
     {
-        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+        if (!TryResolveTenantId(filter.TenantId, out var resolvedTenantId, out var error))
             return error!;
 
         var result = await _recordService.GetAllAsync(
@@ -39,6 +37,7 @@ public class VehicleMaintenanceRecordsController : ApiControllerBase
             maintenanceTypeId,
             fromDate,
             toDate,
+            filter,
             cancellationToken);
 
         return FromServiceResult(result);

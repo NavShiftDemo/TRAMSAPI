@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using TRAMSAPI.Domain.Enums;
 
 namespace TRAMSAPI.Application.DTOs;
@@ -5,41 +6,88 @@ namespace TRAMSAPI.Application.DTOs;
 public class CreateVehicleDto
 {
     public long TenantId { get; set; }
+
+    [Range(1, long.MaxValue, ErrorMessage = "Vehicle type is required.")]
     public long VehicleTypeId { get; set; }
+
+    [Range(1, long.MaxValue, ErrorMessage = "Vehicle brand is required.")]
     public long VehicleBrandId { get; set; }
+
+    [Range(1, long.MaxValue, ErrorMessage = "Fuel type is required.")]
     public long FuelTypeId { get; set; }
+
+    [Required(ErrorMessage = "Vehicle number is required.")]
+    [MaxLength(50, ErrorMessage = "Vehicle number cannot exceed 50 characters.")]
     public string VehicleNumber { get; set; } = string.Empty;
+
+    [MaxLength(100, ErrorMessage = "Model name cannot exceed 100 characters.")]
     public string? ModelName { get; set; }
+
     public int? ManufacturingYear { get; set; }
     public DateOnly? PurchaseDate { get; set; }
+
+    [Range(0, double.MaxValue)]
     public decimal? PurchasePrice { get; set; }
+
+    [Range(0, double.MaxValue)]
     public decimal? CurrentKilometers { get; set; }
+
+    [Range(0, double.MaxValue)]
     public decimal? TopSpeed { get; set; }
-    public bool IsImplement { get; set; } = false;
-    public OwnerShipType OwnershipType { get; set; }
-    public Status VehicleStatus { get; set; }
+
+    public bool IsImplement { get; set; }
+    public OwnerShipType OwnershipType { get; set; } = OwnerShipType.Own;
+    public Status VehicleStatus { get; set; } = Status.Active;
+
+    [MaxLength(500)]
     public string? ImageUrl { get; set; }
+
+    [MaxLength(500)]
     public string? Description { get; set; }
+
     public long CreatedBy { get; set; }
 }
 
 public class UpdateVehicleDto
 {
+    [Range(1, long.MaxValue, ErrorMessage = "Vehicle type is required.")]
     public long VehicleTypeId { get; set; }
+
+    [Range(1, long.MaxValue, ErrorMessage = "Vehicle brand is required.")]
     public long VehicleBrandId { get; set; }
+
+    [Range(1, long.MaxValue, ErrorMessage = "Fuel type is required.")]
     public long FuelTypeId { get; set; }
+
+    [Required(ErrorMessage = "Vehicle number is required.")]
+    [MaxLength(50, ErrorMessage = "Vehicle number cannot exceed 50 characters.")]
     public string VehicleNumber { get; set; } = string.Empty;
+
+    [MaxLength(100, ErrorMessage = "Model name cannot exceed 100 characters.")]
     public string? ModelName { get; set; }
+
     public int? ManufacturingYear { get; set; }
     public DateOnly? PurchaseDate { get; set; }
+
+    [Range(0, double.MaxValue)]
     public decimal? PurchasePrice { get; set; }
+
+    [Range(0, double.MaxValue)]
     public decimal? CurrentKilometers { get; set; }
+
+    [Range(0, double.MaxValue)]
     public decimal? TopSpeed { get; set; }
+
     public bool IsImplement { get; set; }
-    public OwnerShipType OwnershipType { get; set; }
-    public Status VehicleStatus { get; set; }
+    public OwnerShipType OwnershipType { get; set; } = OwnerShipType.Own;
+    public Status VehicleStatus { get; set; } = Status.Active;
+
+    [MaxLength(500)]
     public string? ImageUrl { get; set; }
+
+    [MaxLength(500)]
     public string? Description { get; set; }
+
     public long UpdatedBy { get; set; }
 }
 
@@ -67,6 +115,7 @@ public class VehicleResponseDto
     public string VehicleStatusLabel => VehicleStatus.ToString();
     public string? ImageUrl { get; set; }
     public string? Description { get; set; }
+    public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public long? UpdatedBy { get; set; }
 }

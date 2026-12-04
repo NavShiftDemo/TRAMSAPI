@@ -36,11 +36,40 @@ public class CurrentUser : ICurrentUser
         }
     }
 
+    public long? RequestedHeaderTenantId
+    {
+        get
+        {
+            var rawHeader = _httpContextAccessor.HttpContext?.Request.Headers["X-Tenant-Id"].FirstOrDefault();
+            return long.TryParse(rawHeader, out var id) ? id : null;
+        }
+    }
+
+    public bool IsSystemUser =>
+        string.Equals(User?.FindFirst("is_system_user")?.Value, "true", StringComparison.OrdinalIgnoreCase);
+
+    public string? Name =>
+        User?.FindFirst(ClaimTypes.Name)?.Value
+        ?? User?.FindFirst("name")?.Value;
+
     public string? Email =>
         User?.FindFirst(ClaimTypes.Email)?.Value
         ?? User?.FindFirst("email")?.Value;
 
+    public string? PhoneNo =>
+        User?.FindFirst("phone_no")?.Value;
+
+    public string? IpAddress =>
+        _httpContextAccessor.HttpContext?.Request.Headers["X-Forwarded-For"].FirstOrDefault()
+        ?? _httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
+
+    public string? DeviceInfo =>
+        _httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString();
+
     public IReadOnlyList<string> Roles =>
-        User?.FindAll(ClaimTypes.Role).Select(c => c.Value).Distinct().ToList()
+        User?.FindAll(ClaimTypes.Role).Select(c => c.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
         ?? new List<string>();
+
+    public bool IsInRole(string roleName) =>
+        Roles.Any(r => string.Equals(r, roleName, StringComparison.OrdinalIgnoreCase));
 }

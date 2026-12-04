@@ -17,5 +17,5 @@ public class ErrorLog
     public string? ExceptionType { get; set; }
     public string? StackTrace { get; set; }
     public string? Source { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

@@ -62,5 +62,12 @@ public class DriverOperatorDetailConfiguration : IEntityTypeConfiguration<Driver
                .WithOne(u => u.DriverOperatorDetail)
                .HasForeignKey<DriverOperatorDetail>(e => e.UserId)
                .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

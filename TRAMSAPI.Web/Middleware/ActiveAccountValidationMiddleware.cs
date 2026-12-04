@@ -1,15 +1,19 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.Caching.Memory;
+using TRAMSAPI.Application.Common.Caching;
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.Interfaces;
 
 namespace TRAMSAPI.Web.Middleware;
 
 /// <summary>
-/// Ensures that authenticated requests contain valid user/tenant claims and belong to active, non-deleted accounts.
-/// Prevents deactivated or soft-deleted users/tenants from using non-expired JWT tokens.
+/// Validates authenticated requests against cached/database active user and tenant status.
 /// </summary>
 public class ActiveAccountValidationMiddleware
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     private readonly RequestDelegate _next;
     private readonly ILogger<ActiveAccountValidationMiddleware> _logger;
 
@@ -24,7 +28,8 @@ public class ActiveAccountValidationMiddleware
     public async Task InvokeAsync(
         HttpContext context,
         ICurrentUser currentUser,
-        IAuthRepository authRepository)
+        IAuthRepository authRepository,
+        IMemoryCache memoryCache)
     {
         if (currentUser.IsAuthenticated)
         {
@@ -32,34 +37,39 @@ public class ActiveAccountValidationMiddleware
                 !currentUser.TenantId.HasValue || currentUser.TenantId.Value <= 0)
             {
                 _logger.LogWarning(">>> [TOKEN REJECTED] Authenticated token missing valid user_id or tenant_id claims.");
-                await WriteUnauthorizedAsync(
-                    context,
-                    "InvalidTokenClaims",
-                    "Invalid or incomplete authentication token claims.");
+                await WriteUnauthorizedAsync(context, "Invalid or incomplete authentication token claims.");
                 return;
             }
 
-            var user = await authRepository.GetUserByIdAsync(currentUser.UserId.Value);
+            var userId = currentUser.UserId.Value;
+            var cacheKey = CacheKeys.ActiveUserStatus(userId);
 
-            if (user == null ||
-                !user.IsActive ||
-                user.IsDelete ||
-                user.TenantId != currentUser.TenantId.Value ||
-                user.Tenant == null ||
-                !user.Tenant.IsActive ||
-                user.Tenant.IsDelete)
+            if (!memoryCache.TryGetValue(cacheKey, out CachedAccountStatus? accountStatus) || accountStatus == null)
+            {
+                var user = await authRepository.GetUserByIdAsync(userId, context.RequestAborted);
+                if (user != null)
+                {
+                    accountStatus = new CachedAccountStatus(
+                        user.TenantId,
+                        user.IsActive && !user.IsDelete,
+                        user.Tenant != null && user.Tenant.IsActive && !user.Tenant.IsDelete);
+
+                    memoryCache.Set(cacheKey, accountStatus, TimeSpan.FromSeconds(60));
+                }
+            }
+
+            if (accountStatus == null ||
+                !accountStatus.IsUserActive ||
+                !accountStatus.IsTenantActive ||
+                accountStatus.TenantId != currentUser.TenantId.Value)
             {
                 _logger.LogWarning(
-                    ">>> [ACCOUNT REJECTED] Access revoked for User {UserId} (Tenant {TenantId}). UserActive: {IsActive}, UserDeleted: {IsDelete}, TenantActive: {TenantActive}",
-                    currentUser.UserId.Value,
-                    currentUser.TenantId.Value,
-                    user?.IsActive,
-                    user?.IsDelete,
-                    user?.Tenant?.IsActive);
+                    ">>> [ACCOUNT REJECTED] Access revoked for User {UserId} (Tenant {TenantId}).",
+                    userId,
+                    currentUser.TenantId.Value);
 
                 await WriteUnauthorizedAsync(
                     context,
-                    "AccountDeactivated",
                     "Your account or organization is inactive. Please contact your administrator.");
                 return;
             }
@@ -68,18 +78,14 @@ public class ActiveAccountValidationMiddleware
         await _next(context);
     }
 
-    private static Task WriteUnauthorizedAsync(HttpContext context, string error, string message)
+    private static Task WriteUnauthorizedAsync(HttpContext context, string message)
     {
         context.Response.ContentType = "application/json";
         context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
 
-        var response = new
-        {
-            statusCode = 401,
-            error,
-            message
-        };
-
-        return context.Response.WriteAsync(JsonSerializer.Serialize(response));
+        var payload = ApiResponse.Fail(message, StatusCodes.Status401Unauthorized, traceId: context.TraceIdentifier);
+        return context.Response.WriteAsync(JsonSerializer.Serialize(payload, JsonOptions));
     }
+
+    private sealed record CachedAccountStatus(long TenantId, bool IsUserActive, bool IsTenantActive);
 }

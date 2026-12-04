@@ -50,5 +50,12 @@ public class VehicleTypeConfiguration : IEntityTypeConfiguration<VehicleType>
                .WithMany(c => c.VehicleTypes)
                .HasForeignKey(e => e.VehicleCategoryId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

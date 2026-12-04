@@ -108,5 +108,12 @@ public class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
                .WithMany(f => f.Vehicles)
                .HasForeignKey(e => e.FuelTypeId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

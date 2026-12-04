@@ -27,7 +27,6 @@ public class VehicleMaintenanceRecordDto
 
 public class CreateVehicleMaintenanceRecordRequest
 {
-    [Range(1, long.MaxValue, ErrorMessage = "TenantId must be a positive number.")]
     public long TenantId { get; set; }
 
     [Range(1, long.MaxValue, ErrorMessage = "VehicleId must be a positive number.")]
@@ -54,7 +53,6 @@ public class CreateVehicleMaintenanceRecordRequest
     [Range(0, double.MaxValue, ErrorMessage = "NextServiceReading cannot be negative.")]
     public decimal? NextServiceReading { get; set; }
 
-    [Range(1, long.MaxValue, ErrorMessage = "CreatedBy must be a positive number.")]
     public long CreatedBy { get; set; }
 }
 

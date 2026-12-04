@@ -53,5 +53,12 @@ public class TenantMasterConfiguration : IEntityTypeConfiguration<TenantMaster>
 
         builder.Property(e => e.UpdatedBy)
                .HasColumnName("updated_by");
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

@@ -47,5 +47,12 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.HasIndex(e => new { e.TenantId, e.RoleName })
                .IsUnique()
                .HasFilter("is_delete = false");
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

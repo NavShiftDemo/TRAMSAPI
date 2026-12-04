@@ -1,58 +1,67 @@
 namespace TRAMSAPI.Application.DTOs.Common;
 
 /// <summary>
-/// Standard API response envelope returned by controllers.
+/// Unified API response envelope returned by all controllers and middleware.
 /// </summary>
 public class ApiResponse<T>
 {
     public bool Success { get; init; }
+    public int StatusCode { get; init; }
     public string Message { get; init; } = string.Empty;
     public T? Data { get; init; }
+    public IReadOnlyList<string>? Errors { get; init; }
+    public string? TraceId { get; init; }
+    public DateTime Timestamp { get; init; } = DateTime.UtcNow;
 
-    public static ApiResponse<T> Ok(T data, string message = "Success") => new()
+    public static ApiResponse<T> Ok(T data, string message = "Success", int statusCode = 200) => new()
     {
         Success = true,
+        StatusCode = statusCode,
         Message = message,
-        Data = data
+        Data = data,
+        Errors = null
     };
 
-    public static ApiResponse<T> Fail(string message) => new()
+    public static ApiResponse<T> Fail(
+        string message,
+        int statusCode = 400,
+        IReadOnlyList<string>? errors = null,
+        string? traceId = null) => new()
     {
         Success = false,
+        StatusCode = statusCode,
         Message = message,
-        Data = default
+        Data = default,
+        Errors = errors is { Count: > 0 } ? errors : new[] { message },
+        TraceId = traceId
     };
 }
 
 /// <summary>
-/// Represents an application service operation result paired with an HTTP status code.
+/// Non-generic API response envelope for endpoints without a typed payload.
 /// </summary>
-public sealed class MaintenanceResult<T>
+public class ApiResponse : ApiResponse<object?>
 {
-    public int StatusCode { get; }
-    public ApiResponse<T> Response { get; }
-
-    private MaintenanceResult(int statusCode, ApiResponse<T> response)
+    public static ApiResponse Ok(string message = "Success", int statusCode = 200) => new()
     {
-        StatusCode = statusCode;
-        Response = response;
-    }
+        Success = true,
+        StatusCode = statusCode,
+        Message = message,
+        Data = null,
+        Errors = null
+    };
 
-    public static MaintenanceResult<T> Ok(T data, string message = "Success") =>
-        new(200, ApiResponse<T>.Ok(data, message));
-
-    public static MaintenanceResult<T> Created(T data, string message = "Created successfully.") =>
-        new(201, ApiResponse<T>.Ok(data, message));
-
-    public static MaintenanceResult<T> BadRequest(string message) =>
-        new(400, ApiResponse<T>.Fail(message));
-
-    public static MaintenanceResult<T> NotFound(string message) =>
-        new(404, ApiResponse<T>.Fail(message));
-
-    public static MaintenanceResult<T> Conflict(string message) =>
-        new(409, ApiResponse<T>.Fail(message));
-
-    public static MaintenanceResult<T> InternalServerError(string message) =>
-        new(500, ApiResponse<T>.Fail(message));
+    public new static ApiResponse Fail(
+        string message,
+        int statusCode = 400,
+        IReadOnlyList<string>? errors = null,
+        string? traceId = null) => new()
+    {
+        Success = false,
+        StatusCode = statusCode,
+        Message = message,
+        Data = null,
+        Errors = errors is { Count: > 0 } ? errors : new[] { message },
+        TraceId = traceId
+    };
 }

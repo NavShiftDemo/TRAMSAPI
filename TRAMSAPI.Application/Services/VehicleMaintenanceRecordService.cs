@@ -20,22 +20,24 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
         _repository = repository;
     }
 
-    public async Task<MaintenanceResult<IReadOnlyList<VehicleMaintenanceRecordDto>>> GetAllAsync(
-        long? tenantId = null,
+    public async Task<ServiceResult<PagedResultDto<VehicleMaintenanceRecordDto>>> GetAllAsync(
+        long tenantId,
         long? vehicleId = null,
         long? maintenanceTypeId = null,
         DateOnly? fromDate = null,
         DateOnly? toDate = null,
+        PaginationFilterDto? filter = null,
         CancellationToken cancellationToken = default)
     {
         try
         {
             if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
             {
-                return MaintenanceResult<IReadOnlyList<VehicleMaintenanceRecordDto>>.BadRequest(
+                return ServiceResult<PagedResultDto<VehicleMaintenanceRecordDto>>.BadRequest(
                     "fromDate cannot be later than toDate.");
             }
 
+            var effectiveFilter = filter ?? new PaginationFilterDto();
             var items = await _repository.GetAllAsync(
                 tenantId,
                 vehicleId,
@@ -44,29 +46,40 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
                 toDate,
                 cancellationToken);
 
-            return MaintenanceResult<IReadOnlyList<VehicleMaintenanceRecordDto>>.Ok(items.Select(MapToDto).ToList());
+            if (effectiveFilter.NormalizedSearch is { } search)
+            {
+                items = items.Where(x =>
+                    (x.Vehicle?.VehicleNumber != null && x.Vehicle.VehicleNumber.ToLowerInvariant().Contains(search)) ||
+                    (x.MaintenanceType?.MaintenanceName != null && x.MaintenanceType.MaintenanceName.ToLowerInvariant().Contains(search)) ||
+                    (x.ServiceProviderName != null && x.ServiceProviderName.ToLowerInvariant().Contains(search)) ||
+                    (x.ServicePerformedBy != null && x.ServicePerformedBy.ToLowerInvariant().Contains(search)) ||
+                    (x.Description != null && x.Description.ToLowerInvariant().Contains(search))).ToList();
+            }
+
+            return ServiceResult<PagedResultDto<VehicleMaintenanceRecordDto>>.Ok(
+                ToPagedResult(items, effectiveFilter, MapToDto));
         }
         catch (Exception ex)
         {
-            return HandleException<IReadOnlyList<VehicleMaintenanceRecordDto>>(
+            return HandleException<PagedResultDto<VehicleMaintenanceRecordDto>>(
                 ex,
                 "retrieving vehicle maintenance records",
                 cancellationToken);
         }
     }
 
-    public async Task<MaintenanceResult<VehicleMaintenanceRecordDto>> GetByIdAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<VehicleMaintenanceRecordDto>> GetByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
             var entity = await _repository.GetByIdAsync(id, trackChanges: false, cancellationToken);
             if (entity is null)
             {
-                return MaintenanceResult<VehicleMaintenanceRecordDto>.NotFound(
+                return ServiceResult<VehicleMaintenanceRecordDto>.NotFound(
                     $"Vehicle maintenance record with ID {id} was not found.");
             }
 
-            return MaintenanceResult<VehicleMaintenanceRecordDto>.Ok(MapToDto(entity));
+            return ServiceResult<VehicleMaintenanceRecordDto>.Ok(MapToDto(entity));
         }
         catch (Exception ex)
         {
@@ -77,7 +90,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
         }
     }
 
-    public async Task<MaintenanceResult<VehicleMaintenanceRecordDto>> CreateAsync(
+    public async Task<ServiceResult<VehicleMaintenanceRecordDto>> CreateAsync(
         CreateVehicleMaintenanceRecordRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -93,7 +106,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
 
             if (validationError is not null)
             {
-                return MaintenanceResult<VehicleMaintenanceRecordDto>.BadRequest(validationError);
+                return ServiceResult<VehicleMaintenanceRecordDto>.BadRequest(validationError);
             }
 
             var entity = new VehicleMaintenanceRecord
@@ -113,7 +126,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
 
             var created = await _repository.AddAsync(entity, cancellationToken);
             var loaded = await _repository.GetByIdAsync(created.VehicleMaintenanceRecordId, trackChanges: false, cancellationToken) ?? created;
-            return MaintenanceResult<VehicleMaintenanceRecordDto>.Created(
+            return ServiceResult<VehicleMaintenanceRecordDto>.Created(
                 MapToDto(loaded),
                 "Vehicle maintenance record created successfully.");
         }
@@ -126,7 +139,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
         }
     }
 
-    public async Task<MaintenanceResult<VehicleMaintenanceRecordDto>> UpdateAsync(
+    public async Task<ServiceResult<VehicleMaintenanceRecordDto>> UpdateAsync(
         long id,
         UpdateVehicleMaintenanceRecordRequest request,
         CancellationToken cancellationToken = default)
@@ -136,7 +149,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
             var entity = await _repository.GetByIdAsync(id, trackChanges: true, cancellationToken);
             if (entity is null)
             {
-                return MaintenanceResult<VehicleMaintenanceRecordDto>.NotFound(
+                return ServiceResult<VehicleMaintenanceRecordDto>.NotFound(
                     $"Vehicle maintenance record with ID {id} was not found.");
             }
 
@@ -150,7 +163,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
 
             if (validationError is not null)
             {
-                return MaintenanceResult<VehicleMaintenanceRecordDto>.BadRequest(validationError);
+                return ServiceResult<VehicleMaintenanceRecordDto>.BadRequest(validationError);
             }
 
             entity.VehicleId = request.VehicleId;
@@ -165,7 +178,7 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
             await _repository.UpdateAsync(entity, cancellationToken);
 
             var updated = await _repository.GetByIdAsync(id, trackChanges: false, cancellationToken) ?? entity;
-            return MaintenanceResult<VehicleMaintenanceRecordDto>.Ok(
+            return ServiceResult<VehicleMaintenanceRecordDto>.Ok(
                 MapToDto(updated),
                 "Vehicle maintenance record updated successfully.");
         }
@@ -178,25 +191,25 @@ public class VehicleMaintenanceRecordService : BaseService, IVehicleMaintenanceR
         }
     }
 
-    public async Task<MaintenanceResult<object?>> DeleteAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<object?>> DeleteAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
             var entity = await _repository.GetByIdAsync(id, trackChanges: true, cancellationToken);
             if (entity is null)
             {
-                return MaintenanceResult<object?>.NotFound(
+                return ServiceResult<object?>.NotFound(
                     $"Vehicle maintenance record with ID {id} was not found.");
             }
 
             if (await _repository.HasExpensesAsync(id, cancellationToken))
             {
-                return MaintenanceResult<object?>.Conflict(
+                return ServiceResult<object?>.Conflict(
                     $"Cannot delete vehicle maintenance record {id} because it is referenced by existing expenses.");
             }
 
             await _repository.DeleteAsync(entity, cancellationToken);
-            return MaintenanceResult<object?>.Ok(null, "Vehicle maintenance record deleted successfully.");
+            return ServiceResult<object?>.Ok(null, "Vehicle maintenance record deleted successfully.");
         }
         catch (Exception ex)
         {

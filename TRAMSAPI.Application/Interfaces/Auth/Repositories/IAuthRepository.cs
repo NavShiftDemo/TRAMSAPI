@@ -1,3 +1,4 @@
+using TRAMSAPI.Application.DTOs.Auth;
 using TRAMSAPI.Domain.Entities;
 using TRAMSAPI.Domain.Enums;
 
@@ -5,11 +6,12 @@ namespace TRAMSAPI.Application.Interfaces;
 
 public interface IAuthRepository
 {
-    Task<User?> GetUserByEmailAsync(string email);
-    Task<User?> GetUserByIdAsync(long userId);
-    Task RecordLoginHistoryAsync(UserLoginHistory history);
-    Task SaveOtpAsync(UserOtpVerification otp);
-    Task<UserOtpVerification?> GetLatestOtpAsync(long userId, Purpose purpose);
-    Task UpdateOtpAsync(UserOtpVerification otp);
-    Task<bool> UpdatePasswordAsync(long userId, string newHashedPassword);
+    Task<User?> GetUserByEmailAsync(string email, CancellationToken cancellationToken = default);
+    Task<User?> GetUserByIdAsync(long userId, CancellationToken cancellationToken = default);
+    Task<List<AllowedMenuDto>> GetAllowedMenusAsync(long userId, long tenantId, IReadOnlyList<long> roleIds, IReadOnlyList<string> roleNames, CancellationToken cancellationToken = default);
+    Task RecordLoginHistoryAsync(UserLoginHistory history, CancellationToken cancellationToken = default);
+    Task SaveOtpAsync(UserOtpVerification otp, CancellationToken cancellationToken = default);
+    Task<UserOtpVerification?> GetLatestOtpAsync(long userId, Purpose purpose, CancellationToken cancellationToken = default);
+    Task UpdateOtpAsync(UserOtpVerification otp, CancellationToken cancellationToken = default);
+    Task<bool> UpdatePasswordAsync(long userId, string newHashedPassword, CancellationToken cancellationToken = default);
 }

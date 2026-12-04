@@ -12,7 +12,7 @@ public class AmountTally : ISoftDeletable
     public TransactionType TransactionType { get; set; }
     public decimal? Incentive { get; set; }
     public bool IsDelete { get; set; } = false;
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public long? CreatedBy { get; set; }
 
     // Navigation properties

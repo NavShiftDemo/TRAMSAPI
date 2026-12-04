@@ -25,8 +25,9 @@ public class VehicleCategoryRepository : IVehicleCategoryRepository
     public async Task<IEnumerable<VehicleCategory>> GetAllAsync(long tenantId)
     {
         return await _context.VehicleCategories
-            .Where(c => c.TenantId == tenantId && c.Status != VehicleMasterStatus.Deleted)
-            .OrderBy(c => c.CategoryName)
+            .Where(c => (c.TenantId == tenantId || c.TenantId == 0) && c.Status != VehicleMasterStatus.Deleted)
+            .OrderByDescending(c => c.TenantId == tenantId)
+            .ThenBy(c => c.CategoryName)
             .AsNoTracking()
             .ToListAsync();
     }
@@ -35,7 +36,7 @@ public class VehicleCategoryRepository : IVehicleCategoryRepository
     {
         return await _context.VehicleCategories
             .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.VehicleCategoryId == id && c.TenantId == tenantId && c.Status != VehicleMasterStatus.Deleted);
+            .FirstOrDefaultAsync(c => c.VehicleCategoryId == id && (c.TenantId == tenantId || c.TenantId == 0) && c.Status != VehicleMasterStatus.Deleted);
     }
 
     public async Task<VehicleCategory> UpdateAsync(VehicleCategory entity)
@@ -48,11 +49,12 @@ public class VehicleCategoryRepository : IVehicleCategoryRepository
     public async Task<bool> DeleteAsync(long id, long tenantId)
     {
         var entity = await _context.VehicleCategories
-            .FirstOrDefaultAsync(c => c.VehicleCategoryId == id && c.TenantId == tenantId && c.Status != VehicleMasterStatus.Deleted);
+            .FirstOrDefaultAsync(c => c.VehicleCategoryId == id && (c.TenantId == tenantId || c.TenantId == 0) && c.Status != VehicleMasterStatus.Deleted);
 
         if (entity == null) return false;
 
         entity.Status = VehicleMasterStatus.Deleted;
+        entity.IsDelete = true;
         await _context.SaveChangesAsync();
         return true;
     }
@@ -61,7 +63,7 @@ public class VehicleCategoryRepository : IVehicleCategoryRepository
     {
         var query = _context.VehicleCategories
             .Where(c => c.CategoryName.ToLower() == categoryName.ToLower() &&
-                        c.TenantId == tenantId &&
+                        (c.TenantId == tenantId || c.TenantId == 0) &&
                         c.Status != VehicleMasterStatus.Deleted);
 
         if (excludeId.HasValue)

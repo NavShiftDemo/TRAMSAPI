@@ -86,5 +86,12 @@ public class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
                .WithMany(m => m.Expenses)
                .HasForeignKey(e => e.VehicleMaintenanceRecordId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

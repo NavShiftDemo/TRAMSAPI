@@ -11,7 +11,7 @@ public class AdditionalJob : ISoftDeletable
     public DateTime WaitingEndTime { get; set; }
     public decimal Amount { get; set; }
     public bool IsDelete { get; set; } = false;
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public long? CreatedBy { get; set; }
     public string? Reason { get; set; }
 

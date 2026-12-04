@@ -14,7 +14,7 @@ public class AccountNumber : ISoftDeletable
     public string BranchName { get; set; } = string.Empty;
     public string MobileNumber { get; set; } = string.Empty;
     public bool IsDelete { get; set; } = false;
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public long? CreatedBy { get; set; }
 
     // Navigation properties

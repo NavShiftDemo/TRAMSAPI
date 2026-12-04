@@ -39,5 +39,12 @@ public class MenuMasterConfiguration : IEntityTypeConfiguration<MenuMaster>
 
         builder.Property(e => e.CreatedBy)
                .HasColumnName("created_by");
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

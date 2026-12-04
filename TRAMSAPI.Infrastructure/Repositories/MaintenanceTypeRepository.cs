@@ -29,7 +29,7 @@ public class MaintenanceTypeRepository : IMaintenanceTypeRepository
 
         if (tenantId.HasValue)
         {
-            query = query.Where(x => x.TenantId == tenantId.Value);
+            query = query.Where(x => x.TenantId == tenantId.Value || x.TenantId == 0);
         }
 
         if (isActive.HasValue)
@@ -38,7 +38,8 @@ public class MaintenanceTypeRepository : IMaintenanceTypeRepository
         }
 
         return await query
-            .OrderBy(x => x.MaintenanceName)
+            .OrderByDescending(x => tenantId.HasValue && x.TenantId == tenantId.Value)
+            .ThenBy(x => x.MaintenanceName)
             .ToListAsync(cancellationToken);
     }
 
@@ -50,6 +51,7 @@ public class MaintenanceTypeRepository : IMaintenanceTypeRepository
 
     public async Task<bool> TenantExistsAsync(long tenantId, CancellationToken cancellationToken = default)
     {
+        if (tenantId == 0) return true;
         return await _dbContext.TenantMasters
             .AsNoTracking()
             .AnyAsync(x => x.TenantId == tenantId && !x.IsDelete, cancellationToken);
@@ -65,7 +67,7 @@ public class MaintenanceTypeRepository : IMaintenanceTypeRepository
         return await _dbContext.MaintenanceTypes
             .AsNoTracking()
             .AnyAsync(
-                x => x.TenantId == tenantId
+                x => (x.TenantId == tenantId || x.TenantId == 0)
                      && !x.IsDelete
                      && x.MaintenanceName.ToLower() == normalized
                      && (!excludeId.HasValue || x.MaintenanceTypeId != excludeId.Value),

@@ -5,9 +5,13 @@ namespace TRAMSAPI.Application.Interfaces;
 
 public interface IMaintenanceTypeService
 {
-    Task<MaintenanceResult<IReadOnlyList<MaintenanceTypeDto>>> GetAllAsync(long? tenantId = null, bool? isActive = null, CancellationToken cancellationToken = default);
-    Task<MaintenanceResult<MaintenanceTypeDto>> GetByIdAsync(long id, CancellationToken cancellationToken = default);
-    Task<MaintenanceResult<MaintenanceTypeDto>> CreateAsync(CreateMaintenanceTypeRequest request, CancellationToken cancellationToken = default);
-    Task<MaintenanceResult<MaintenanceTypeDto>> UpdateAsync(long id, UpdateMaintenanceTypeRequest request, CancellationToken cancellationToken = default);
-    Task<MaintenanceResult<object?>> DeleteAsync(long id, CancellationToken cancellationToken = default);
+    Task<ServiceResult<PagedResultDto<MaintenanceTypeDto>>> GetAllAsync(
+        long tenantId,
+        bool? isActive = null,
+        PaginationFilterDto? filter = null,
+        CancellationToken cancellationToken = default);
+    Task<ServiceResult<MaintenanceTypeDto>> GetByIdAsync(long id, CancellationToken cancellationToken = default);
+    Task<ServiceResult<MaintenanceTypeDto>> CreateAsync(CreateMaintenanceTypeRequest request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<MaintenanceTypeDto>> UpdateAsync(long id, UpdateMaintenanceTypeRequest request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<object?>> DeleteAsync(long id, CancellationToken cancellationToken = default);
 }

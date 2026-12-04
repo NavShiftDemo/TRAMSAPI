@@ -92,7 +92,7 @@ public class VehicleMaintenanceRecordRepository : IVehicleMaintenanceRecordRepos
     {
         return await _dbContext.MaintenanceTypes
             .AsNoTracking()
-            .AnyAsync(x => x.MaintenanceTypeId == maintenanceTypeId && x.TenantId == tenantId && !x.IsDelete, cancellationToken);
+            .AnyAsync(x => x.MaintenanceTypeId == maintenanceTypeId && (x.TenantId == tenantId || x.TenantId == 0) && !x.IsDelete, cancellationToken);
     }
 
     public async Task<bool> HasExpensesAsync(long vehicleMaintenanceRecordId, CancellationToken cancellationToken = default)

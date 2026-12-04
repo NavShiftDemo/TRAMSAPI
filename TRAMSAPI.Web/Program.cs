@@ -1,14 +1,15 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using TRAMSAPI.Application;
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Application.Serialization;
-using TRAMSAPI.Application.Services;
 using TRAMSAPI.Infrastructure;
 using TRAMSAPI.Infrastructure.Persistence;
 using TRAMSAPI.Web.Common;
@@ -25,6 +26,26 @@ builder.Services.AddControllers(options =>
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new DateOnlyJsonConverter());
+    })
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var errors = context.ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Invalid input." : e.ErrorMessage)
+                .Distinct()
+                .ToList();
+
+            var message = errors.FirstOrDefault() ?? "Validation failed.";
+            var response = ApiResponse.Fail(
+                message,
+                StatusCodes.Status400BadRequest,
+                errors,
+                context.HttpContext.TraceIdentifier);
+
+            return new BadRequestObjectResult(response);
+        };
     });
 
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -93,17 +114,10 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 // Application & Infrastructure Dependency Injection
-builder.Services.AddApplicationServices();
-builder.Services.AddInfrastructureServices(builder.Configuration);
-
-// Auth, Tenant Registration & CurrentUser Dependency Injection
-builder.Services.AddScoped<ITenantRegistrationService, TenantRegistrationService>();
-builder.Services.AddScoped<IAuthService, AuthService>();
-builder.Services.AddScoped<IExpenseCategoryService, ExpenseCategoryService>();
-builder.Services.AddScoped<IExpenseService, ExpenseService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
-builder.Services.AddScoped<IMenuService, MenuService>();
+builder.Services.AddApplicationServices();
+builder.Services.AddInfrastructureServices(builder.Configuration);
 
 // Configure Rate Limiting (Protects Login from brute force attacks)
 builder.Services.AddRateLimiter(options =>
@@ -112,12 +126,12 @@ builder.Services.AddRateLimiter(options =>
     options.OnRejected = async (context, token) =>
     {
         context.HttpContext.Response.ContentType = "application/json";
-        await context.HttpContext.Response.WriteAsJsonAsync(new
-        {
-            statusCode = 429,
-            error = "TooManyRequests",
-            message = "Too many login attempts. Please wait 1 minute before trying again."
-        }, cancellationToken: token);
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            ApiResponse.Fail(
+                "Too many login attempts. Please wait 1 minute before trying again.",
+                StatusCodes.Status429TooManyRequests,
+                traceId: context.HttpContext.TraceIdentifier),
+            cancellationToken: token);
     };
 
     options.AddPolicy("LoginLimiter", httpContext =>
@@ -169,30 +183,23 @@ builder.Services.AddAuthentication(options =>
             context.Response.ContentType = "application/json";
 
             var isExpired = context.AuthenticateFailure is SecurityTokenExpiredException;
-            var response = new
-            {
-                statusCode = 401,
-                error = isExpired ? "TokenExpired" : "Unauthorized",
-                message = isExpired
-                    ? "Your session has expired. Please log in again."
-                    : "Access denied. A valid Bearer token is required to access this resource."
-            };
+            var message = isExpired
+                ? "Your session has expired. Please log in again."
+                : "Access denied. A valid Bearer token is required to access this resource.";
 
-            await context.Response.WriteAsJsonAsync(response);
+            await context.Response.WriteAsJsonAsync(
+                ApiResponse.Fail(message, StatusCodes.Status401Unauthorized, traceId: context.HttpContext.TraceIdentifier));
         },
         OnForbidden = async context =>
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             context.Response.ContentType = "application/json";
 
-            var response = new
-            {
-                statusCode = 403,
-                error = "Forbidden",
-                message = "You do not have the required permissions to access this resource."
-            };
-
-            await context.Response.WriteAsJsonAsync(response);
+            await context.Response.WriteAsJsonAsync(
+                ApiResponse.Fail(
+                    "You do not have the required permissions to access this resource.",
+                    StatusCodes.Status403Forbidden,
+                    traceId: context.HttpContext.TraceIdentifier));
         }
     };
 });
@@ -205,8 +212,32 @@ var app = builder.Build();
 //    so preflight (OPTIONS) and error responses always carry CORS headers.
 app.UseCors("AllowAll");
 
-// 2. Global Exception Middleware
+// 2. Global Exception Middleware & Standardized Empty Error Responses (404/405/415)
 app.UseMiddleware<GlobalExceptionMiddleware>();
+app.UseStatusCodePages(async statusContext =>
+{
+    var response = statusContext.HttpContext.Response;
+    if (response.HasStarted || response.ContentLength.HasValue || !string.IsNullOrEmpty(response.ContentType))
+    {
+        return;
+    }
+
+    var customMessage = response.StatusCode switch
+    {
+        StatusCodes.Status400BadRequest => "The submitted request is invalid. Please review your input and try again.",
+        StatusCodes.Status401Unauthorized => "Access denied. A valid Bearer token is required to access this resource.",
+        StatusCodes.Status403Forbidden => "You do not have permission to access this resource.",
+        StatusCodes.Status404NotFound => "The requested API endpoint could not be found.",
+        StatusCodes.Status405MethodNotAllowed => "This HTTP method is not supported for the requested endpoint.",
+        StatusCodes.Status408RequestTimeout => "The request timed out before completing. Please try again.",
+        StatusCodes.Status415UnsupportedMediaType => "Unsupported media type. Please send JSON formatted data.",
+        _ => "Unable to process your request right now. Please try again."
+    };
+
+    response.ContentType = "application/json";
+    await response.WriteAsJsonAsync(
+        ApiResponse.Fail(customMessage, response.StatusCode, traceId: statusContext.HttpContext.TraceIdentifier));
+});
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

@@ -1,88 +1,124 @@
+using Microsoft.Extensions.Logging;
 using TRAMSAPI.Application.DTOs;
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Domain.Entities;
 using TRAMSAPI.Domain.Enums;
 
 namespace TRAMSAPI.Application.Services;
 
-public class VehicleCategoryService : IVehicleCategoryService
+public class VehicleCategoryService : BaseService, IVehicleCategoryService
 {
     private readonly IVehicleCategoryRepository _repository;
 
-    public VehicleCategoryService(IVehicleCategoryRepository repository)
+    public VehicleCategoryService(IVehicleCategoryRepository repository, ILogger<VehicleCategoryService> logger)
+        : base(logger)
     {
         _repository = repository;
     }
 
-    public async Task<VehicleCategoryResponseDto> CreateAsync(CreateVehicleCategoryDto dto)
-    {
-        if (string.IsNullOrWhiteSpace(dto.CategoryName))
-            throw new ArgumentException("Category name is required.");
-
-        var exists = await _repository.ExistsAsync(dto.CategoryName.Trim(), dto.TenantId);
-        if (exists)
-            throw new InvalidOperationException($"A vehicle category with name '{dto.CategoryName}' already exists.");
-
-        var entity = new VehicleCategory
+    public Task<ServiceResult<VehicleCategoryResponseDto>> CreateAsync(CreateVehicleCategoryDto dto) =>
+        ExecuteAsync(async () =>
         {
-            TenantId = dto.TenantId,
-            CategoryName = dto.CategoryName.Trim(),
-            Description = dto.Description?.Trim(),
-            Status = VehicleMasterStatus.Active,
-            CreatedAt = DateTime.UtcNow,
-            CreatedBy = dto.CreatedBy
-        };
+            var categoryName = dto.CategoryName.Trim();
+            if (string.IsNullOrWhiteSpace(categoryName))
+                return ServiceResult<VehicleCategoryResponseDto>.BadRequest("Category name is required.");
 
-        var created = await _repository.CreateAsync(entity);
-        return MapToResponse(created);
-    }
+            var targetTenantId = dto.TenantId ?? 0;
 
-    public async Task<IEnumerable<VehicleCategoryResponseDto>> GetAllAsync(long tenantId)
-    {
-        var entities = await _repository.GetAllAsync(tenantId);
-        return entities.Select(MapToResponse);
-    }
+            if (await _repository.ExistsAsync(categoryName, targetTenantId))
+                return ServiceResult<VehicleCategoryResponseDto>.Conflict($"Vehicle category '{categoryName}' already exists.");
 
-    public async Task<VehicleCategoryResponseDto?> GetByIdAsync(long id, long tenantId)
-    {
-        var entity = await _repository.GetByIdAsync(id, tenantId);
-        return entity == null ? null : MapToResponse(entity);
-    }
+            var entity = new VehicleCategory
+            {
+                TenantId = targetTenantId,
+                CategoryName = categoryName,
+                Description = NormalizeOptional(dto.Description),
+                Status = VehicleMasterStatus.Active,
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = dto.CreatedBy
+            };
 
-    public async Task<VehicleCategoryResponseDto> UpdateAsync(long id, long tenantId, UpdateVehicleCategoryDto dto)
-    {
-        if (string.IsNullOrWhiteSpace(dto.CategoryName))
-            throw new ArgumentException("Category name is required.");
-        if (!Enum.IsDefined(dto.Status))
-            throw new ArgumentException("Status must be 0 (Inactive), 1 (Active), or 2 (Deleted).", nameof(dto));
+            var created = await _repository.CreateAsync(entity);
+            return ServiceResult<VehicleCategoryResponseDto>.Created(MapToResponse(created), "Vehicle category created successfully.");
+        }, "creating vehicle category");
 
-        var entity = await _repository.GetByIdAsync(id, tenantId)
-            ?? throw new KeyNotFoundException($"Vehicle category with ID {id} not found.");
+    public Task<ServiceResult<PagedResultDto<VehicleCategoryResponseDto>>> GetAllAsync(long tenantId, PaginationFilterDto? filter = null) =>
+        ExecuteAsync(async () =>
+        {
+            var effectiveFilter = filter ?? new PaginationFilterDto();
+            var entities = (await _repository.GetAllAsync(tenantId)).ToList();
 
-        var exists = await _repository.ExistsAsync(dto.CategoryName.Trim(), tenantId, id);
-        if (exists)
-            throw new InvalidOperationException($"A vehicle category with name '{dto.CategoryName}' already exists.");
+            if (effectiveFilter.NormalizedSearch is { } search)
+            {
+                entities = entities.Where(x =>
+                    x.CategoryName.ToLowerInvariant().Contains(search) ||
+                    (x.Description != null && x.Description.ToLowerInvariant().Contains(search))).ToList();
+            }
 
-        entity.CategoryName = dto.CategoryName.Trim();
-        entity.Description = dto.Description?.Trim();
-        entity.Status = dto.Status;
+            return ServiceResult<PagedResultDto<VehicleCategoryResponseDto>>.Ok(
+                ToPagedResult(entities, effectiveFilter, MapToResponse));
+        }, "retrieving vehicle categories");
 
-        var updated = await _repository.UpdateAsync(entity);
-        return MapToResponse(updated);
-    }
+    public Task<ServiceResult<VehicleCategoryResponseDto>> GetByIdAsync(long id, long tenantId) =>
+        ExecuteAsync(async () =>
+        {
+            var entity = await _repository.GetByIdAsync(id, tenantId);
+            return entity == null
+                ? ServiceResult<VehicleCategoryResponseDto>.NotFound($"Vehicle category with ID {id} not found.")
+                : ServiceResult<VehicleCategoryResponseDto>.Ok(MapToResponse(entity));
+        }, $"retrieving vehicle category {id}");
 
-    public async Task<bool> DeleteAsync(long id, long tenantId)
-    {
-        var deleted = await _repository.DeleteAsync(id, tenantId);
-        if (!deleted)
-            throw new KeyNotFoundException($"Vehicle category with ID {id} not found.");
+    public Task<ServiceResult<VehicleCategoryResponseDto>> UpdateAsync(long id, long tenantId, UpdateVehicleCategoryDto dto, bool isDeveloper = false) =>
+        ExecuteAsync(async () =>
+        {
+            var categoryName = dto.CategoryName.Trim();
+            if (string.IsNullOrWhiteSpace(categoryName))
+                return ServiceResult<VehicleCategoryResponseDto>.BadRequest("Category name is required.");
 
-        return true;
-    }
+            if (!Enum.IsDefined(dto.Status))
+                return ServiceResult<VehicleCategoryResponseDto>.BadRequest("Status must be 0 (Inactive), 1 (Active), or 2 (Deleted).");
+
+            var entity = await _repository.GetByIdAsync(id, tenantId);
+            if (entity == null)
+                return ServiceResult<VehicleCategoryResponseDto>.NotFound($"Vehicle category with ID {id} not found.");
+
+            if (entity.TenantId == 0 && !isDeveloper)
+                return ServiceResult<VehicleCategoryResponseDto>.Forbidden("Shared global master records (Tenant 0) can only be modified by system administrators.");
+
+            if (await _repository.ExistsAsync(categoryName, tenantId, id))
+                return ServiceResult<VehicleCategoryResponseDto>.Conflict($"Vehicle category '{categoryName}' already exists.");
+
+            entity.CategoryName = categoryName;
+            entity.Description = NormalizeOptional(dto.Description);
+            entity.Status = dto.Status;
+            if (dto.Status == VehicleMasterStatus.Deleted)
+                entity.IsDelete = true;
+
+            var updated = await _repository.UpdateAsync(entity);
+            return ServiceResult<VehicleCategoryResponseDto>.Ok(MapToResponse(updated), "Vehicle category updated successfully.");
+        }, $"updating vehicle category {id}");
+
+    public Task<ServiceResult<bool>> DeleteAsync(long id, long tenantId, bool isDeveloper = false) =>
+        ExecuteAsync(async () =>
+        {
+            var existing = await _repository.GetByIdAsync(id, tenantId);
+            if (existing == null)
+                return ServiceResult<bool>.NotFound($"Vehicle category with ID {id} not found.");
+
+            if (existing.TenantId == 0 && !isDeveloper)
+                return ServiceResult<bool>.Forbidden("Shared global master records (Tenant 0) can only be deleted by system administrators.");
+
+            var deleted = await _repository.DeleteAsync(id, existing.TenantId);
+            return deleted
+                ? ServiceResult<bool>.Ok(true, "Vehicle category deleted successfully.")
+                : ServiceResult<bool>.NotFound($"Vehicle category with ID {id} not found.");
+        }, $"deleting vehicle category {id}");
 
     private static VehicleCategoryResponseDto MapToResponse(VehicleCategory entity) => new()
     {
         VehicleCategoryId = entity.VehicleCategoryId,
+        TenantId = entity.TenantId,
         CategoryName = entity.CategoryName,
         Description = entity.Description,
         Status = entity.Status

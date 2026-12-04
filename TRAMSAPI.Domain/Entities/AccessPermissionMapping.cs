@@ -14,7 +14,7 @@ public class AccessPermissionMapping : ISoftDeletable
     public long ActionId { get; set; }
     public bool IsActive { get; set; } = true;
     public bool IsDelete { get; set; } = false;
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public long? CreatedBy { get; set; }
 
     // Navigation properties

@@ -8,6 +8,7 @@ public class MaintenanceTypeDto
 {
     public long MaintenanceTypeId { get; set; }
     public long TenantId { get; set; }
+    public bool IsGlobal => TenantId == 0;
     public string MaintenanceName { get; set; } = string.Empty;
     public string? Description { get; set; }
     public bool IsActive { get; set; }
@@ -20,8 +21,7 @@ public class MaintenanceTypeDto
 
 public class CreateMaintenanceTypeRequest
 {
-    [Range(1, long.MaxValue, ErrorMessage = "TenantId must be a positive number.")]
-    public long TenantId { get; set; }
+    public long? TenantId { get; set; }
 
     [Required(ErrorMessage = "MaintenanceName is required.")]
     [MaxLength(100, ErrorMessage = "MaintenanceName cannot exceed 100 characters.")]
@@ -30,7 +30,6 @@ public class CreateMaintenanceTypeRequest
     [MaxLength(255, ErrorMessage = "Description cannot exceed 255 characters.")]
     public string? Description { get; set; }
 
-    [Range(1, long.MaxValue, ErrorMessage = "CreatedBy must be a positive number.")]
     public long CreatedBy { get; set; }
 }
 

@@ -1,55 +1,49 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.TenantRegistration;
 using TRAMSAPI.Application.Interfaces;
+using TRAMSAPI.Web.Common;
 
 namespace TRAMSAPI.Web.Controllers.Auth;
 
-[ApiController]
 [Route("api/tenant-registration")]
 [AllowAnonymous]
-public class TenantRegistrationController : ControllerBase
+public class TenantRegistrationController : ApiControllerBase
 {
     private readonly ITenantRegistrationService _registrationService;
 
     public TenantRegistrationController(
-        ITenantRegistrationService registrationService)
+        ITenantRegistrationService registrationService,
+        ICurrentUser currentUser)
+        : base(currentUser)
     {
         _registrationService = registrationService;
     }
 
     [HttpPost]
     public async Task<IActionResult> Register(
-        [FromBody] TenantRegistrationRequestDto request)
+        [FromBody] TenantRegistrationRequestDto request,
+        CancellationToken cancellationToken)
     {
-        var result = await _registrationService.RegisterTenantAsync(request);
+        var result = await _registrationService.RegisterTenantAsync(request, cancellationToken);
+        return FromServiceResult(result);
+    }
 
-        if (!result.Success)
-        {
-            return result.ErrorType switch
-            {
-                ServiceErrorType.Validation =>
-                    BadRequest(ApiResponse<bool>.Fail(result.Message)),
+    [HttpPost("verify-email")]
+    public async Task<IActionResult> VerifyEmail(
+        [FromBody] VerifyTenantEmailRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _registrationService.VerifyTenantEmailAsync(request, cancellationToken);
+        return FromServiceResult(result);
+    }
 
-                ServiceErrorType.Conflict =>
-                    Conflict(ApiResponse<bool>.Fail(result.Message)),
-
-                ServiceErrorType.Unauthorized =>
-                    Unauthorized(ApiResponse<bool>.Fail(result.Message)),
-
-                ServiceErrorType.NotFound =>
-                    NotFound(ApiResponse<bool>.Fail(result.Message)),
-
-                _ =>
-                    StatusCode(
-                        StatusCodes.Status500InternalServerError,
-                        ApiResponse<bool>.Fail(result.Message))
-            };
-        }
-
-        return StatusCode(
-            StatusCodes.Status201Created,
-            ApiResponse<bool>.Ok(result.Data!, result.Message));
+    [HttpPost("resend-otp")]
+    public async Task<IActionResult> ResendOtp(
+        [FromBody] ResendTenantOtpRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _registrationService.ResendVerificationOtpAsync(request, cancellationToken);
+        return FromServiceResult(result);
     }
 }

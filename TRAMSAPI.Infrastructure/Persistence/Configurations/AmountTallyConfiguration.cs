@@ -48,5 +48,12 @@ public class AmountTallyConfiguration : IEntityTypeConfiguration<AmountTally>
                .WithMany(u => u.AmountTallies)
                .HasForeignKey(e => e.UserId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

@@ -45,5 +45,7 @@ public class UserOtpVerificationConfiguration : IEntityTypeConfiguration<UserOtp
                .WithMany(u => u.OtpVerifications)
                .HasForeignKey(e => e.UserId)
                .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasQueryFilter(o => o.User != null && !o.User.IsDelete);
     }
 }

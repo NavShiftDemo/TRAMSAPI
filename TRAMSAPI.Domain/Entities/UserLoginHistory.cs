@@ -11,7 +11,7 @@ public class UserLoginHistory
     public long? TenantId { get; set; }
     public long? UserId { get; set; }
     public EventType EventType { get; set; }
-    public DateTime EventTime { get; set; } = DateTime.Now;
+    public DateTime EventTime { get; set; } = DateTime.UtcNow;
     public string? IpAddress { get; set; }
     public string? DeviceInfo { get; set; }
 

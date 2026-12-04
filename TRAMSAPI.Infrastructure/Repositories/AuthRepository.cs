@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TRAMSAPI.Application.DTOs.Auth;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Domain.Entities;
 using TRAMSAPI.Domain.Enums;
@@ -15,70 +16,139 @@ public class AuthRepository : IAuthRepository
         _context = context;
     }
 
-    public async Task<User?> GetUserByEmailAsync(string email)
+    public async Task<User?> GetUserByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
-        var normalizedEmail = email.Trim().ToLower();
+        var normalizedEmail = email.Trim().ToLowerInvariant();
         return await _context.Users
             .Include(u => u.Tenant)
             .Include(u => u.UserRoleMappings)
                 .ThenInclude(urm => urm.Role)
-            .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail);
+            .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail, cancellationToken);
     }
 
-    public async Task<User?> GetUserByIdAsync(long userId)
+    public async Task<User?> GetUserByIdAsync(long userId, CancellationToken cancellationToken = default)
     {
         return await _context.Users
             .Include(u => u.Tenant)
             .Include(u => u.UserRoleMappings)
                 .ThenInclude(urm => urm.Role)
-            .FirstOrDefaultAsync(u => u.UserId == userId);
+            .FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
     }
 
-    public async Task RecordLoginHistoryAsync(UserLoginHistory history)
+    public async Task<List<AllowedMenuDto>> GetAllowedMenusAsync(
+        long userId,
+        long tenantId,
+        IReadOnlyList<long> roleIds,
+        IReadOnlyList<string> roleNames,
+        CancellationToken cancellationToken = default)
     {
-        await _context.UserLoginHistories.AddAsync(history);
-        await _context.SaveChangesAsync();
+        var isFullAccessRole = roleNames.Any(r =>
+            string.Equals(r, "Developer", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(r, "Owner", StringComparison.OrdinalIgnoreCase));
+
+        var menus = await _context.MenuMasters
+            .AsNoTracking()
+            .Where(m => m.IsActive)
+            .Include(m => m.MenuActionMappings)
+                .ThenInclude(mam => mam.Action)
+            .OrderBy(m => m.MenuName)
+            .ToListAsync(cancellationToken);
+
+        if (isFullAccessRole)
+        {
+            return menus.Select(m => new AllowedMenuDto
+            {
+                MenuId = m.MenuId,
+                MenuKey = m.MenuKey,
+                MenuName = m.MenuName,
+                Actions = m.MenuActionMappings
+                    .Where(mam => mam.IsActive && mam.Action != null && mam.Action.IsActive)
+                    .Select(mam => mam.Action!.ActionName)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList()
+            }).ToList();
+        }
+
+        var permittedActionIds = await _context.AccessPermissionMappings
+            .AsNoTracking()
+            .Where(p => p.TenantId == tenantId
+                        && p.IsActive
+                        && (p.UserId == userId || (p.RoleId.HasValue && roleIds.Contains(p.RoleId.Value))))
+            .Select(p => p.ActionId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var permittedSet = permittedActionIds.ToHashSet();
+
+        return menus
+            .Select(m =>
+            {
+                var actions = m.MenuActionMappings
+                    .Where(mam => mam.IsActive
+                                  && mam.Action != null
+                                  && mam.Action.IsActive
+                                  && permittedSet.Contains(mam.ActionId))
+                    .Select(mam => mam.Action!.ActionName)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                return new AllowedMenuDto
+                {
+                    MenuId = m.MenuId,
+                    MenuKey = m.MenuKey,
+                    MenuName = m.MenuName,
+                    Actions = actions
+                };
+            })
+            .Where(m => m.Actions.Count > 0)
+            .ToList();
     }
 
-    public async Task SaveOtpAsync(UserOtpVerification otp)
+    public async Task RecordLoginHistoryAsync(UserLoginHistory history, CancellationToken cancellationToken = default)
     {
-        // Invalidate older pending OTPs for the same user and purpose
+        await _context.UserLoginHistories.AddAsync(history, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SaveOtpAsync(UserOtpVerification otp, CancellationToken cancellationToken = default)
+    {
         var pendingOtps = await _context.UserOtpVerifications
             .Where(o => o.UserId == otp.UserId && o.Purpose == otp.Purpose && !o.IsVerified)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         foreach (var pending in pendingOtps)
         {
-            pending.AttemptCount = 3; // Invalidate by exhausting attempts (no magic 99)
+            pending.AttemptCount = 3;
         }
 
-        await _context.UserOtpVerifications.AddAsync(otp);
-        await _context.SaveChangesAsync();
+        await _context.UserOtpVerifications.AddAsync(otp, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<UserOtpVerification?> GetLatestOtpAsync(long userId, Purpose purpose)
+    public async Task<UserOtpVerification?> GetLatestOtpAsync(long userId, Purpose purpose, CancellationToken cancellationToken = default)
     {
         return await _context.UserOtpVerifications
             .Where(o => o.UserId == userId && o.Purpose == purpose)
             .OrderByDescending(o => o.CreatedAt)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async Task UpdateOtpAsync(UserOtpVerification otp)
+    public async Task UpdateOtpAsync(UserOtpVerification otp, CancellationToken cancellationToken = default)
     {
         _context.UserOtpVerifications.Update(otp);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<bool> UpdatePasswordAsync(long userId, string newHashedPassword)
+    public async Task<bool> UpdatePasswordAsync(long userId, string newHashedPassword, CancellationToken cancellationToken = default)
     {
-        var user = await _context.Users.FindAsync(userId);
+        var user = await _context.Users.FindAsync(new object[] { userId }, cancellationToken);
         if (user == null) return false;
 
         user.PasswordHash = newHashedPassword;
         user.UpdatedAt = DateTime.UtcNow;
+        user.UpdatedBy = userId;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
         return true;
     }
 }

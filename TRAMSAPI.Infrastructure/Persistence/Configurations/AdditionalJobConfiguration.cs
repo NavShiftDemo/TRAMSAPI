@@ -51,5 +51,12 @@ public class AdditionalJobConfiguration : IEntityTypeConfiguration<AdditionalJob
                .WithMany(j => j.AdditionalJobs)
                .HasForeignKey(e => e.JobId)
                .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Property(e => e.IsDelete)
+               .HasColumnName("is_delete")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.HasQueryFilter(e => !e.IsDelete);
     }
 }

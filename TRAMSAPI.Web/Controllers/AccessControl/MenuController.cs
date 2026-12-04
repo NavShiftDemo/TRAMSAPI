@@ -3,126 +3,67 @@ using Microsoft.AspNetCore.Mvc;
 using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Menu;
 using TRAMSAPI.Application.Interfaces;
+using TRAMSAPI.Web.Common;
 
 namespace TRAMSAPI.Web.Controllers.AccessControl;
 
-[ApiController]
 [Route("api/menus")]
-[Authorize]
-public class MenuController : ControllerBase
+public class MenuController : ApiControllerBase
 {
     private readonly IMenuService _menuService;
 
-    public MenuController(IMenuService menuService)
+    public MenuController(IMenuService menuService, ICurrentUser currentUser)
+        : base(currentUser)
     {
         _menuService = menuService;
     }
 
-    // Create menu - Developer only
     [HttpPost]
     [Authorize(Roles = "Developer")]
-    public async Task<IActionResult> CreateMenu(
-        CreateMenuRequestDto request)
+    public async Task<IActionResult> CreateMenu([FromBody] CreateMenuRequestDto request, CancellationToken cancellationToken)
     {
-        var result = await _menuService.CreateMenuAsync(request);
-
-        if (!result.Success)
-        {
-            return MapErrorResponse<MenuResponseDto>(result);
-        }
-
-        return StatusCode(
-            StatusCodes.Status201Created,
-            ApiResponse<MenuResponseDto>.Ok(
-                result.Data!,
-                result.Message));
+        var result = await _menuService.CreateMenuAsync(request, cancellationToken);
+        return CreatedFromServiceResult(result, nameof(GetMenuById), new { id = result.Data?.MenuId });
     }
 
-    // Get all menus - Any authenticated user
     [HttpGet]
-    public async Task<IActionResult> GetAllMenus()
+    public async Task<IActionResult> GetAllMenus([FromQuery] PaginationFilterDto filter, CancellationToken cancellationToken)
     {
-        var result = await _menuService.GetAllMenusAsync();
-
-        if (!result.Success)
-        {
-            return MapErrorResponse<List<MenuResponseDto>>(result);
-        }
-
-        return Ok(ApiResponse<List<MenuResponseDto>>.Ok(
-            result.Data!,
-            result.Message));
+        var result = await _menuService.GetAllMenusAsync(filter, cancellationToken);
+        return FromServiceResult(result);
     }
 
-    // Get menu by ID - Any authenticated user
     [HttpGet("{id:long}")]
-    public async Task<IActionResult> GetMenuById(long id)
+    public async Task<IActionResult> GetMenuById(long id, CancellationToken cancellationToken)
     {
-        var result = await _menuService.GetMenuByIdAsync(id);
-
-        if (!result.Success)
-        {
-            return MapErrorResponse<MenuResponseDto>(result);
-        }
-
-        return Ok(ApiResponse<MenuResponseDto>.Ok(
-            result.Data!,
-            result.Message));
+        var result = await _menuService.GetMenuByIdAsync(id, cancellationToken);
+        return FromServiceResult(result);
     }
 
-    // Update menu - Developer only
     [HttpPut("{id:long}")]
     [Authorize(Roles = "Developer")]
-    public async Task<IActionResult> UpdateMenu(
-        long id,
-        UpdateMenuRequestDto request)
+    public async Task<IActionResult> UpdateMenu(long id, [FromBody] UpdateMenuRequestDto request, CancellationToken cancellationToken)
     {
-        var result = await _menuService.UpdateMenuAsync(id, request);
-
-        if (!result.Success)
-        {
-            return MapErrorResponse<MenuResponseDto>(result);
-        }
-
-        return Ok(ApiResponse<MenuResponseDto>.Ok(
-            result.Data!,
-            result.Message));
+        var result = await _menuService.UpdateMenuAsync(id, request, cancellationToken);
+        return FromServiceResult(result);
     }
 
-    // Activate / Deactivate menu - Developer only
     [HttpPatch("{id:long}/status")]
     [Authorize(Roles = "Developer")]
     public async Task<IActionResult> UpdateMenuStatus(
         long id,
-        UpdateMenuStatusRequestDto request)
+        [FromBody] UpdateMenuStatusRequestDto request,
+        CancellationToken cancellationToken)
     {
-        var result = await _menuService.UpdateMenuStatusAsync(
-            id,
-            request.IsActive);
-
-        if (!result.Success)
-        {
-            return MapErrorResponse<bool>(result);
-        }
-
-        return Ok(ApiResponse<bool>.Ok(
-            result.Data!,
-            result.Message));
+        var result = await _menuService.UpdateMenuStatusAsync(id, request.IsActive, cancellationToken);
+        return FromServiceResult(result);
     }
 
-    private IActionResult MapErrorResponse<T>(ServiceResult<T> result)
+    [HttpDelete("{id:long}")]
+    [Authorize(Roles = "Developer")]
+    public async Task<IActionResult> DeleteMenu(long id, CancellationToken cancellationToken)
     {
-        var response = ApiResponse<T>.Fail(result.Message);
-
-        return result.ErrorType switch
-        {
-            ServiceErrorType.Validation => BadRequest(response),
-            ServiceErrorType.NotFound => NotFound(response),
-            ServiceErrorType.Conflict => Conflict(response),
-            ServiceErrorType.Unauthorized => Unauthorized(response),
-            _ => StatusCode(
-                StatusCodes.Status500InternalServerError,
-                response)
-        };
+        var result = await _menuService.DeleteMenuAsync(id, cancellationToken);
+        return FromServiceResult(result);
     }
 }
