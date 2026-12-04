@@ -60,7 +60,7 @@ flowchart TB
 - **`TRAMSAPI/TRAMSAPI.Domain`**: Pure domain entities (`32` tables), base contracts (`ISoftDeletable`), and `10` domain enums stored as integers.
 - **`TRAMSAPI/TRAMSAPI.Application`**: Business services (`20` service files), DTOs, caching keys, exception types, `ICurrentUser`, `ServiceResult<T>`, and DateOnly serialization helpers.
 - **`TRAMSAPI/TRAMSAPI.Infrastructure`**: `ApplicationDbContext`, entity configurations (`IEntityTypeConfiguration<T>`), EF Core migrations, seed data (`TableListSeedData`, `UserSeedData`), repositories, `JwtTokenGenerator`, `EmailNotificationService`, and `TranslationService`.
-- **`TRAMSAPI/TRAMSAPI.Web`**: `36` API controllers, `ApiControllerBase`, `CurrentUser`, `GlobalExceptionMiddleware`, `ActiveAccountValidationMiddleware`, Swagger setup, and `/api/health`.
+- **`TRAMSAPI/TRAMSAPI.Web`**: `35` API controllers, `ApiControllerBase`, `CurrentUser`, `GlobalExceptionMiddleware`, `ActiveAccountValidationMiddleware`, Swagger setup, and `/api/health`.
 - **`TRAMSUI/src`**: Modular React feature pages (`12` feature modules), shared `ui` & `common` component libraries, Zustand stores, service clients, route guards, i18n dictionary, and voice hooks.
 
 ---
@@ -235,7 +235,7 @@ All tables use lowercase snake_case naming with prefix `tb_trams_`, integer-back
 
 ---
 
-## 6. Backend API Controller Catalog (36 Controllers)
+## 6. Backend API Controller Catalog (35 Controllers)
 
 All endpoints (except `[AllowAnonymous]` onboarding, auth recovery, client error logging, translation, and `/api/health`) require a valid `Authorization: Bearer <token>` header and return uniform `ApiResponse<T>` JSON envelopes (`success`, `statusCode`, `message`, `data`, `errors`, `traceId`, `timestamp`). Lists return `PagedResultDto<T>` (`items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`).
 
@@ -247,7 +247,7 @@ All endpoints (except `[AllowAnonymous]` onboarding, auth recovery, client error
 | **Identity** | `TenantsController` | `api/tenants` | `GET`, `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}` |
 | **Identity** | `UsersController` | `api/users` | `GET`, `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}` |
 | **Identity** | `DriversController` | `api/drivers` | `GET`, `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}` |
-| **Identity / RBAC** | `RolesController` | `api/roles` | `GET`, `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}` *(note: `RoleController` also exposes `PATCH {id}/status` on `api/roles`)* |
+| **Identity / RBAC** | `RolesController` | `api/roles` | `GET`, `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}` |
 | **Identity / RBAC** | `UserRolesController` | `api/user-roles` | `GET`, `POST`, `PATCH {id}/status`, `DELETE {id}` |
 | **RBAC** | `MenuController` | `api/menus` | `GET`, `GET {id}`, `POST`, `PUT {id}`, `PATCH {id}/status`, `DELETE {id}` |
 | **RBAC** | `ActionsController` | `api/actions` | `GET`, `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}` |

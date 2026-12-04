@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TRAMSAPI.Application.Interfaces;
-using TRAMSAPI.Application.Services;
 using TRAMSAPI.Infrastructure.Persistence;
 using TRAMSAPI.Infrastructure.Repositories;
 using TRAMSAPI.Infrastructure.Repositories.VehicleMaster;
@@ -49,7 +48,7 @@ public static class DependencyInjection
         // Infrastructure Services
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IOtpNotificationService, EmailNotificationService>();
-        // services.AddScoped<ITranslationService, TranslationService>();
+        services.AddScoped<ITranslationService, TranslationService>();
 
         // Vehicle Master Repositories
         services.AddScoped<IVehicleCategoryRepository, VehicleCategoryRepository>();
@@ -57,16 +56,6 @@ public static class DependencyInjection
         services.AddScoped<IVehicleBrandRepository, VehicleBrandRepository>();
         services.AddScoped<IFuelTypeRepository, FuelTypeRepository>();
         services.AddScoped<IVehicleRepository, VehicleRepository>();
-
-        // Vehicle Master Application Services
-        services.AddScoped<IVehicleCategoryService, VehicleCategoryService>();
-        services.AddScoped<IVehicleTypeService, VehicleTypeService>();
-        services.AddScoped<IVehicleBrandService, VehicleBrandService>();
-        services.AddScoped<IFuelTypeService, FuelTypeService>();
-        services.AddScoped<IVehicleService, VehicleService>();
-
-        // Role Repositories
-        // services.AddScoped<IRoleRepository, RoleRepository>();
 
         return services;
     }
