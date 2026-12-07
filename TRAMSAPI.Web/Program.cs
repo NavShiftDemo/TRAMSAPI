@@ -53,26 +53,13 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new DateOnlyJsonConverter());
 });
 
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
-
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        if (allowedOrigins is { Length: > 0 } && !allowedOrigins.Contains("*"))
-        {
-            policy.WithOrigins(allowedOrigins);
-        }
-        else
-        {
-            policy.SetIsOriginAllowed(_ => true);
-        }
-
-        policy.AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials()
-              .WithExposedHeaders("Content-Disposition")
-              .SetPreflightMaxAge(TimeSpan.FromHours(1));
+        policy.AllowAnyOrigin()
+              .AllowAnyHeader()
+              .AllowAnyMethod();
     });
 });
 
