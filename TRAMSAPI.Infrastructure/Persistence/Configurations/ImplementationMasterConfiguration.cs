@@ -19,8 +19,8 @@ public class ImplementationMasterConfiguration : IEntityTypeConfiguration<Implem
                .HasColumnName("tenant_id")
                .IsRequired();
 
-        builder.Property(e => e.VehicleCategoryId)
-               .HasColumnName("vehicle_category_id");
+        builder.Property(e => e.VehicleTypeId)
+               .HasColumnName("vehicle_type_id");
 
         builder.Property(e => e.ImplementationName)
                .HasColumnName("implementation_name")

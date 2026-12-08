@@ -19,15 +19,15 @@ public class ImplementationMasterService : BaseService, IImplementationMasterSer
     public Task<ServiceResult<PagedResultDto<ImplementationMasterDto>>> GetAllAsync(
         long tenantId,
         PaginationFilterDto filter,
-        long? vehicleCategoryId = null,
+        long? vehicleTypeId = null,
         bool? isActive = null,
         CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
-            var (items, total) = await _repo.GetPagedMastersAsync(tenantId, filter, vehicleCategoryId, isActive, ct);
-            var catNames = await _repo.GetCategoryNamesAsync(tenantId, ct);
+            var (items, total) = await _repo.GetPagedMastersAsync(tenantId, filter, vehicleTypeId, isActive, ct);
+            var typeNames = await _repo.GetVehicleTypeNamesAsync(tenantId, ct);
 
-            var dtos = items.Select(m => MapMaster(m, catNames)).ToList();
+            var dtos = items.Select(m => MapMaster(m, typeNames)).ToList();
             return ServiceResult<PagedResultDto<ImplementationMasterDto>>.Ok(
                 PagedResultDto<ImplementationMasterDto>.Create(dtos, total, filter.NormalizedPageNumber, filter.NormalizedPageSize));
         }, "retrieving implementation masters");
@@ -39,8 +39,8 @@ public class ImplementationMasterService : BaseService, IImplementationMasterSer
             if (entity == null)
                 return ServiceResult<ImplementationMasterDto>.NotFound($"Implementation master {id} not found.");
 
-            var catNames = await _repo.GetCategoryNamesAsync(tenantId, ct);
-            return ServiceResult<ImplementationMasterDto>.Ok(MapMaster(entity, catNames));
+            var typeNames = await _repo.GetVehicleTypeNamesAsync(tenantId, ct);
+            return ServiceResult<ImplementationMasterDto>.Ok(MapMaster(entity, typeNames));
         }, $"retrieving implementation master {id}");
 
     public Task<ServiceResult<ImplementationMasterDto>> CreateAsync(
@@ -54,13 +54,13 @@ public class ImplementationMasterService : BaseService, IImplementationMasterSer
             if (await _repo.MasterNameExistsAsync(tenantId, name, ct: ct))
                 return ServiceResult<ImplementationMasterDto>.Conflict($"Implementation '{name}' already exists.");
 
-            if (request.VehicleCategoryId.HasValue && !await _repo.CategoryExistsAsync(tenantId, request.VehicleCategoryId.Value, ct))
-                return ServiceResult<ImplementationMasterDto>.NotFound($"Vehicle category {request.VehicleCategoryId} not found.");
+            if (request.VehicleTypeId.HasValue && !await _repo.VehicleTypeExistsAsync(tenantId, request.VehicleTypeId.Value, ct))
+                return ServiceResult<ImplementationMasterDto>.NotFound($"Vehicle type {request.VehicleTypeId} not found.");
 
             var entity = new ImplementationMaster
             {
                 TenantId = tenantId,
-                VehicleCategoryId = request.VehicleCategoryId,
+                VehicleTypeId = request.VehicleTypeId,
                 ImplementationName = name,
                 Description = NormalizeOptional(request.Description),
                 IsActive = request.IsActive,
@@ -69,8 +69,8 @@ public class ImplementationMasterService : BaseService, IImplementationMasterSer
             };
 
             var created = await _repo.AddMasterAsync(entity, ct);
-            var catNames = await _repo.GetCategoryNamesAsync(tenantId, ct);
-            return ServiceResult<ImplementationMasterDto>.Created(MapMaster(created, catNames), "Implementation master created successfully.");
+            var typeNames = await _repo.GetVehicleTypeNamesAsync(tenantId, ct);
+            return ServiceResult<ImplementationMasterDto>.Created(MapMaster(created, typeNames), "Implementation master created successfully.");
         }, "creating implementation master");
 
     public Task<ServiceResult<ImplementationMasterDto>> UpdateAsync(
@@ -92,17 +92,17 @@ public class ImplementationMasterService : BaseService, IImplementationMasterSer
             if (await _repo.MasterNameExistsAsync(tenantId, name, excludeId: id, ct: ct))
                 return ServiceResult<ImplementationMasterDto>.Conflict($"Implementation '{name}' already exists.");
 
-            if (request.VehicleCategoryId.HasValue && !await _repo.CategoryExistsAsync(tenantId, request.VehicleCategoryId.Value, ct))
-                return ServiceResult<ImplementationMasterDto>.NotFound($"Vehicle category {request.VehicleCategoryId} not found.");
+            if (request.VehicleTypeId.HasValue && !await _repo.VehicleTypeExistsAsync(tenantId, request.VehicleTypeId.Value, ct))
+                return ServiceResult<ImplementationMasterDto>.NotFound($"Vehicle type {request.VehicleTypeId} not found.");
 
-            entity.VehicleCategoryId = request.VehicleCategoryId;
+            entity.VehicleTypeId = request.VehicleTypeId;
             entity.ImplementationName = name;
             entity.Description = NormalizeOptional(request.Description);
             entity.IsActive = request.IsActive;
 
             await _repo.UpdateMasterAsync(entity, ct);
-            var catNames = await _repo.GetCategoryNamesAsync(tenantId, ct);
-            return ServiceResult<ImplementationMasterDto>.Ok(MapMaster(entity, catNames), "Implementation master updated successfully.");
+            var typeNames = await _repo.GetVehicleTypeNamesAsync(tenantId, ct);
+            return ServiceResult<ImplementationMasterDto>.Ok(MapMaster(entity, typeNames), "Implementation master updated successfully.");
         }, $"updating implementation master {id}");
 
     public Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, bool isDeveloper = false, CancellationToken ct = default) =>
@@ -121,12 +121,12 @@ public class ImplementationMasterService : BaseService, IImplementationMasterSer
             return ServiceResult<bool>.Ok(true, "Implementation master deleted successfully.");
         }, $"deleting implementation master {id}");
 
-    private static ImplementationMasterDto MapMaster(ImplementationMaster m, IReadOnlyDictionary<long, string> catNames) => new()
+    private static ImplementationMasterDto MapMaster(ImplementationMaster m, IReadOnlyDictionary<long, string> typeNames) => new()
     {
         ImplementationMasterId = m.ImplementationMasterId,
         TenantId = m.TenantId,
-        VehicleCategoryId = m.VehicleCategoryId,
-        CategoryName = m.VehicleCategoryId.HasValue && catNames.TryGetValue(m.VehicleCategoryId.Value, out var cname) ? cname : null,
+        VehicleTypeId = m.VehicleTypeId,
+        TypeName = m.VehicleTypeId.HasValue && typeNames.TryGetValue(m.VehicleTypeId.Value, out var tname) ? tname : null,
         ImplementationName = m.ImplementationName,
         Description = m.Description,
         IsActive = m.IsActive,
