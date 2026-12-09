@@ -121,12 +121,14 @@ public class TenantService : BaseService, ITenantService
 public class UserService : BaseService, IUserService
 {
     private readonly IIdentityRepository _repo;
+    private readonly ICurrentUser _currentUser;
     private readonly IMemoryCache _memoryCache;
 
-    public UserService(IIdentityRepository repo, IMemoryCache memoryCache, ILogger<UserService> logger)
+    public UserService(IIdentityRepository repo, ICurrentUser currentUser, IMemoryCache memoryCache, ILogger<UserService> logger)
         : base(logger)
     {
         _repo = repo;
+        _currentUser = currentUser;
         _memoryCache = memoryCache;
     }
 
@@ -169,7 +171,8 @@ public class UserService : BaseService, IUserService
                 CreatedBy = actorUserId
             };
 
-            var created = await _repo.AddUserAsync(user, request.RoleIds, actorUserId, ct);
+            var (includeSystemRoles, includeDeveloperRole) = await RoleVisibilityHelper.ResolveAsync(_repo, _currentUser, ct);
+            var created = await _repo.AddUserAsync(user, request.RoleIds, actorUserId, includeSystemRoles, includeDeveloperRole, ct);
             return ServiceResult<UserDto>.Created(MapUser(created), "User created successfully.");
         }, "creating user");
 
@@ -198,7 +201,8 @@ public class UserService : BaseService, IUserService
                 user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
             }
 
-            await _repo.UpdateUserAsync(user, request.RoleIds, actorUserId, ct);
+            var (includeSystemRoles, includeDeveloperRole) = await RoleVisibilityHelper.ResolveAsync(_repo, _currentUser, ct);
+            await _repo.UpdateUserAsync(user, request.RoleIds, actorUserId, includeSystemRoles, includeDeveloperRole, ct);
             _memoryCache.Remove(CacheKeys.ActiveUserStatus(id));
             _memoryCache.Remove(CacheKeys.UserAllowedMenus(tenantId, id));
 
@@ -241,19 +245,45 @@ public class UserService : BaseService, IUserService
     };
 }
 
+internal static class RoleVisibilityHelper
+{
+    public static async Task<(bool IncludeSystemRoles, bool IncludeDeveloperRole)> ResolveAsync(
+        IIdentityRepository repo,
+        ICurrentUser currentUser,
+        CancellationToken ct)
+    {
+        var includeDeveloperRole = currentUser.IsSystemUser || currentUser.IsInRole("Developer");
+        var includeSystemRoles = includeDeveloperRole ||
+            (currentUser.UserId.HasValue && await repo.UserHasSystemRoleAsync(currentUser.UserId.Value, ct));
+        return (includeSystemRoles, includeDeveloperRole);
+    }
+
+    public static bool CanAccessRole(Role role, bool includeSystemRoles, bool includeDeveloperRole)
+    {
+        if (role.IsSystemRole && !includeSystemRoles)
+            return false;
+        if (string.Equals(role.RoleName, "Developer", StringComparison.OrdinalIgnoreCase) && !includeDeveloperRole)
+            return false;
+        return true;
+    }
+}
+
 public class RoleService : BaseService, IRoleService
 {
     private readonly IIdentityRepository _repo;
+    private readonly ICurrentUser _currentUser;
 
-    public RoleService(IIdentityRepository repo, ILogger<RoleService> logger) : base(logger)
+    public RoleService(IIdentityRepository repo, ICurrentUser currentUser, ILogger<RoleService> logger) : base(logger)
     {
         _repo = repo;
+        _currentUser = currentUser;
     }
 
     public Task<ServiceResult<PagedResultDto<RoleDto>>> GetAllAsync(long tenantId, PaginationFilterDto filter, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
-            var (items, total) = await _repo.GetPagedRolesAsync(tenantId, filter, ct);
+            var (includeSystemRoles, includeDeveloperRole) = await RoleVisibilityHelper.ResolveAsync(_repo, _currentUser, ct);
+            var (items, total) = await _repo.GetPagedRolesAsync(tenantId, filter, includeSystemRoles, includeDeveloperRole, ct);
             return ServiceResult<PagedResultDto<RoleDto>>.Ok(
                 PagedResultDto<RoleDto>.Create(items.Select(MapRole).ToList(), total, filter.NormalizedPageNumber, filter.NormalizedPageSize));
         }, "retrieving roles");
@@ -262,9 +292,14 @@ public class RoleService : BaseService, IRoleService
         ExecuteAsync(async () =>
         {
             var role = await _repo.GetRoleByIdAsync(tenantId, id, ct);
-            return role == null
-                ? ServiceResult<RoleDto>.NotFound($"Role {id} not found.")
-                : ServiceResult<RoleDto>.Ok(MapRole(role));
+            if (role == null)
+                return ServiceResult<RoleDto>.NotFound($"Role {id} not found.");
+
+            var (includeSystemRoles, includeDeveloperRole) = await RoleVisibilityHelper.ResolveAsync(_repo, _currentUser, ct);
+            if (!RoleVisibilityHelper.CanAccessRole(role, includeSystemRoles, includeDeveloperRole))
+                return ServiceResult<RoleDto>.NotFound($"Role {id} not found.");
+
+            return ServiceResult<RoleDto>.Ok(MapRole(role));
         }, $"retrieving role {id}");
 
     public Task<ServiceResult<RoleDto>> CreateAsync(long tenantId, long actorUserId, CreateRoleRequest request, CancellationToken ct = default) =>
@@ -321,6 +356,9 @@ public class RoleService : BaseService, IRoleService
             if (role.IsSystemRole)
                 return ServiceResult<bool>.Conflict($"System role '{role.RoleName}' cannot be deleted.");
 
+            if (role.TenantId == 0)
+                return ServiceResult<bool>.Forbidden($"Global shared role '{role.RoleName}' cannot be deleted.");
+
             role.IsDelete = true;
             role.IsActive = false;
             await _repo.UpdateRoleAsync(role, ct);
@@ -342,12 +380,14 @@ public class RoleService : BaseService, IRoleService
 public class UserRoleService : BaseService, IUserRoleService
 {
     private readonly IIdentityRepository _repo;
+    private readonly ICurrentUser _currentUser;
     private readonly IMemoryCache _memoryCache;
 
-    public UserRoleService(IIdentityRepository repo, IMemoryCache memoryCache, ILogger<UserRoleService> logger)
+    public UserRoleService(IIdentityRepository repo, ICurrentUser currentUser, IMemoryCache memoryCache, ILogger<UserRoleService> logger)
         : base(logger)
     {
         _repo = repo;
+        _currentUser = currentUser;
         _memoryCache = memoryCache;
     }
 
@@ -374,6 +414,10 @@ public class UserRoleService : BaseService, IUserRoleService
             var role = await _repo.GetRoleByIdAsync(tenantId, request.RoleId, ct);
             if (role == null)
                 return ServiceResult<UserRoleMappingDto>.NotFound($"Role {request.RoleId} not found.");
+
+            var (includeSystemRoles, includeDeveloperRole) = await RoleVisibilityHelper.ResolveAsync(_repo, _currentUser, ct);
+            if (!RoleVisibilityHelper.CanAccessRole(role, includeSystemRoles, includeDeveloperRole))
+                return ServiceResult<UserRoleMappingDto>.Forbidden("You are not authorized to assign this system role.");
 
             if (await _repo.UserRoleExistsAsync(tenantId, request.UserId, request.RoleId, ct))
                 return ServiceResult<UserRoleMappingDto>.Conflict("This role is already assigned to the user.");

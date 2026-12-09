@@ -3,6 +3,7 @@ using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Domain.Entities;
 using TRAMSAPI.Domain.Enums;
 using TRAMSAPI.Infrastructure.Persistence;
+using TRAMSAPI.Infrastructure.Persistence.Seeds;
 
 namespace TRAMSAPI.Infrastructure.Repositories;
 
@@ -38,7 +39,6 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
     public async Task RegisterAsync(
         TenantMaster tenant,
         User owner,
-        Role ownerRole,
         UserRoleMapping userRoleMapping,
         UserOtpVerification otpVerification,
         CancellationToken cancellationToken = default)
@@ -51,16 +51,35 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
             await _context.TenantMasters.AddAsync(tenant, cancellationToken);
             await _context.SaveChangesAsync(cancellationToken);
 
-            // 2. Create inactive Owner user, default Owner role, role mapping & OTP in one batch via navigations
+            // 2. Reuse the shared seeded Owner role (TenantId = 0) across all tenants instead of creating per-tenant Owner roles.
+            var ownerRole = await _context.Roles
+                .FirstOrDefaultAsync(r => r.TenantId == 0 && r.RoleId == UserSeedData.OwnerRoleId, cancellationToken)
+                ?? await _context.Roles
+                    .FirstOrDefaultAsync(r => r.TenantId == 0 && r.RoleName.ToLower() == "owner", cancellationToken);
+
+            if (ownerRole == null)
+            {
+                ownerRole = new Role
+                {
+                    TenantId = 0,
+                    RoleName = "Owner",
+                    Description = "Primary owner of the registered organization",
+                    IsSystemRole = false,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                };
+                await _context.Roles.AddAsync(ownerRole, cancellationToken);
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+
+            // 3. Create inactive Owner user, role mapping to shared Owner role & OTP in one batch
             owner.TenantId = tenant.TenantId;
-            ownerRole.TenantId = tenant.TenantId;
             userRoleMapping.TenantId = tenant.TenantId;
             userRoleMapping.User = owner;
-            userRoleMapping.Role = ownerRole;
+            userRoleMapping.RoleId = ownerRole.RoleId;
             otpVerification.User = owner;
 
             await _context.Users.AddAsync(owner, cancellationToken);
-            await _context.Roles.AddAsync(ownerRole, cancellationToken);
             await _context.UserRoleMappings.AddAsync(userRoleMapping, cancellationToken);
             await _context.UserOtpVerifications.AddAsync(otpVerification, cancellationToken);
 

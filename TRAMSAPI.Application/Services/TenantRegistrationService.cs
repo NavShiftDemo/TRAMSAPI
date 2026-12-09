@@ -84,15 +84,6 @@ public class TenantRegistrationService : BaseService, ITenantRegistrationService
                 CreatedAt = now
             };
 
-            var ownerRole = new Role
-            {
-                RoleName = "Owner",
-                Description = "Primary owner of the registered organization",
-                IsSystemRole = true,
-                IsActive = true,
-                CreatedAt = now
-            };
-
             var userRoleMapping = new UserRoleMapping
             {
                 IsActive = true,
@@ -108,7 +99,7 @@ public class TenantRegistrationService : BaseService, ITenantRegistrationService
                 CreatedAt = now
             };
 
-            await _repository.RegisterAsync(tenant, owner, ownerRole, userRoleMapping, otpVerification, cancellationToken);
+            await _repository.RegisterAsync(tenant, owner, userRoleMapping, otpVerification, cancellationToken);
 
             var emailSent = await _notificationService.SendOtpAsync(ownerEmail, otpCode, Purpose.VERIFY_EMAIL);
 

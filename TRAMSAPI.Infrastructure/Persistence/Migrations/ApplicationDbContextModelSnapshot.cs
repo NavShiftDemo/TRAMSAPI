@@ -1212,6 +1212,39 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                             IsSystemRole = true,
                             RoleName = "Developer",
                             TenantId = 0L
+                        },
+                        new
+                        {
+                            RoleId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Primary owner of the registered organization",
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemRole = false,
+                            RoleName = "Owner",
+                            TenantId = 0L
+                        },
+                        new
+                        {
+                            RoleId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Client / Customer with portal access",
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemRole = false,
+                            RoleName = "Client/Customer",
+                            TenantId = 0L
+                        },
+                        new
+                        {
+                            RoleId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Driver / Operator with trip portal access",
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemRole = false,
+                            RoleName = "Driver",
+                            TenantId = 0L
                         });
                 });
 
