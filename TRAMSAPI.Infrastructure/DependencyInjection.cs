@@ -27,6 +27,10 @@ public static class DependencyInjection
                 {
                     b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
                     b.MigrationsHistoryTable("tb_trams_ef_migrations_history", "trams");
+                    b.EnableRetryOnFailure(
+                        maxRetryCount: 3,
+                        maxRetryDelay: TimeSpan.FromSeconds(5),
+                        errorCodesToAdd: null);
                 });
         });
 

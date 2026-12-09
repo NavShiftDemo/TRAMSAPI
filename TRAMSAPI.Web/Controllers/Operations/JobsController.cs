@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Operations;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Web.Common;
@@ -32,6 +33,16 @@ public class JobsController : ApiControllerBase
             return error!;
 
         var result = await _service.GetByIdAsync(resolvedTenantId, id, ct);
+        return FromServiceResult(result);
+    }
+
+    [HttpGet("customers")]
+    public async Task<IActionResult> GetCustomers([FromQuery] PaginationFilterDto filter, CancellationToken ct)
+    {
+        if (!TryResolveTenantId(filter.TenantId, out var tenantId, out var error))
+            return error!;
+
+        var result = await _service.GetCustomersAsync(tenantId, filter, ct);
         return FromServiceResult(result);
     }
 

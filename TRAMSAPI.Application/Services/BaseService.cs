@@ -1,3 +1,5 @@
+using System.Net.Sockets;
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Logging;
 using TRAMSAPI.Application.Common.Exceptions;
 using TRAMSAPI.Application.DTOs.Common;
@@ -39,7 +41,14 @@ public abstract class BaseService
     {
         if (ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
         {
-            throw ex;
+            ExceptionDispatchInfo.Capture(ex).Throw();
+        }
+
+        if (IsTransientDatabaseFailure(ex))
+        {
+            Logger.LogError(ex, "Transient database failure while {Operation}: {Message}", operation, ex.Message);
+            return ServiceResult<T>.ServiceUnavailable(
+                $"The database service is temporarily unavailable while {operation}. Please try again shortly.");
         }
 
         switch (ex)
@@ -109,14 +118,30 @@ public abstract class BaseService
                 $"Unable to save changes while {operation}. Please verify your data and try again.");
         }
 
-        if (ex.GetType().Name.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) ||
-            (ex.InnerException?.GetType().Name.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) ?? false))
+        return ServiceResult<T>.InternalServerError($"An unexpected error occurred while {operation}. Please try again.");
+    }
+
+    public static bool IsTransientDatabaseFailure(Exception ex)
+    {
+        if (ex is InvalidOperationException &&
+            ex.Message.Contains("transient failure", StringComparison.OrdinalIgnoreCase))
         {
-            return ServiceResult<T>.ServiceUnavailable(
-                $"The database service is temporarily slow or unavailable while {operation}. Please try again shortly.");
+            return true;
         }
 
-        return ServiceResult<T>.InternalServerError($"An unexpected error occurred while {operation}. Please try again.");
+        for (Exception? current = ex; current != null; current = current.InnerException)
+        {
+            var typeName = current.GetType().Name;
+            if (typeName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) ||
+                current is SocketException ||
+                (current is EndOfStreamException && current != ex) ||
+                (current is TimeoutException && current != ex))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected static string? NormalizeOptional(string? value) =>

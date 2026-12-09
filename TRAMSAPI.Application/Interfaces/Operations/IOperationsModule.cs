@@ -18,6 +18,8 @@ public interface IOperationsRepository
     Task<bool> JobKeyExistsAsync(long tenantId, string jobKey, long? excludeJobId = null, CancellationToken ct = default);
     Task<Job> AddJobAsync(Job entity, CancellationToken ct = default);
     Task UpdateJobAsync(Job entity, CancellationToken ct = default);
+    Task<(IReadOnlyList<User> Items, int TotalCount)> GetPagedCustomersAsync(long tenantId, PaginationFilterDto filter, CancellationToken ct = default);
+    Task<Dictionary<long, string>> GetCustomerNamesAsync(long tenantId, IReadOnlyCollection<long> customerIds, CancellationToken ct = default);
 
     // AdditionalJobs (Waiting Time)
     Task<(IReadOnlyList<AdditionalJob> Items, int TotalCount)> GetPagedAdditionalJobsAsync(long tenantId, long? jobId, PaginationFilterDto filter, CancellationToken ct = default);
@@ -35,6 +37,7 @@ public interface IOperationsRepository
     Task<bool> VehicleExistsAsync(long tenantId, long vehicleId, CancellationToken ct = default);
     Task<bool> ImplementAssetExistsAsync(long tenantId, long implementAssetId, CancellationToken ct = default);
     Task<bool> UserExistsAsync(long tenantId, long userId, CancellationToken ct = default);
+    Task<bool> CustomerExistsAsync(long tenantId, long customerId, CancellationToken ct = default);
 }
 
 public interface IRateCardService
@@ -50,6 +53,7 @@ public interface IJobService
 {
     Task<ServiceResult<PagedResultDto<JobDto>>> GetAllAsync(long tenantId, JobFilterDto filter, CancellationToken ct = default);
     Task<ServiceResult<JobDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default);
+    Task<ServiceResult<PagedResultDto<CustomerDropdownDto>>> GetCustomersAsync(long tenantId, PaginationFilterDto filter, CancellationToken ct = default);
     Task<ServiceResult<JobDto>> CreateAsync(long tenantId, long actorUserId, CreateJobRequest request, CancellationToken ct = default);
     Task<ServiceResult<JobDto>> UpdateAsync(long tenantId, long id, long actorUserId, UpdateJobRequest request, CancellationToken ct = default);
     Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, CancellationToken ct = default);

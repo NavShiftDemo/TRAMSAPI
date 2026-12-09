@@ -104,7 +104,11 @@ public class OperationsRepository : IOperationsRepository
             query = query.Where(j =>
                 j.JobKey.ToLower().Contains(s) ||
                 (j.Vehicle != null && j.Vehicle.VehicleNumber.ToLower().Contains(s)) ||
-                (j.Driver != null && j.Driver.Name.ToLower().Contains(s)));
+                (j.Driver != null && j.Driver.Name.ToLower().Contains(s)) ||
+                _context.Users.Any(u =>
+                    u.TenantId == tenantId &&
+                    u.UserId == j.CustomerId &&
+                    u.Name.ToLower().Contains(s)));
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -249,6 +253,46 @@ public class OperationsRepository : IOperationsRepository
         await _context.SaveChangesAsync(ct);
     }
 
+    public async Task<(IReadOnlyList<User> Items, int TotalCount)> GetPagedCustomersAsync(
+        long tenantId,
+        PaginationFilterDto filter,
+        CancellationToken ct = default)
+    {
+        var query = ActiveCustomersQuery(tenantId);
+
+        if (filter.NormalizedSearch is { } s)
+        {
+            query = query.Where(u =>
+                u.Name.ToLower().Contains(s) ||
+                (u.Email != null && u.Email.ToLower().Contains(s)) ||
+                u.PhoneNo.ToLower().Contains(s));
+        }
+
+        var totalCount = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(u => u.Name)
+            .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
+            .Take(filter.NormalizedPageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<Dictionary<long, string>> GetCustomerNamesAsync(
+        long tenantId,
+        IReadOnlyCollection<long> customerIds,
+        CancellationToken ct = default)
+    {
+        if (customerIds.Count == 0)
+            return new Dictionary<long, string>();
+
+        var distinctIds = customerIds.Distinct().ToList();
+        return await _context.Users
+            .AsNoTracking()
+            .Where(u => u.TenantId == tenantId && distinctIds.Contains(u.UserId))
+            .ToDictionaryAsync(u => u.UserId, u => u.Name, ct);
+    }
+
     public Task<bool> VehicleExistsAsync(long tenantId, long vehicleId, CancellationToken ct = default) =>
         _context.Vehicles.AnyAsync(v => v.TenantId == tenantId && v.VehicleId == vehicleId, ct);
 
@@ -257,4 +301,20 @@ public class OperationsRepository : IOperationsRepository
 
     public Task<bool> UserExistsAsync(long tenantId, long userId, CancellationToken ct = default) =>
         _context.Users.AnyAsync(u => u.TenantId == tenantId && u.UserId == userId, ct);
+
+    public Task<bool> CustomerExistsAsync(long tenantId, long customerId, CancellationToken ct = default) =>
+        ActiveCustomersQuery(tenantId).AnyAsync(u => u.UserId == customerId, ct);
+
+    private IQueryable<User> ActiveCustomersQuery(long tenantId) =>
+        _context.Users
+            .AsNoTracking()
+            .Where(u => u.TenantId == tenantId &&
+                        u.IsActive &&
+                        u.UserRoleMappings.Any(m =>
+                            m.TenantId == tenantId &&
+                            m.IsActive &&
+                            m.Role != null &&
+                            m.Role.IsActive &&
+                            (m.Role.RoleName.ToLower().Contains("customer") ||
+                             m.Role.RoleName.ToLower().Contains("client"))));
 }
