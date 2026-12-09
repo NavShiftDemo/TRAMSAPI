@@ -7,11 +7,11 @@ namespace TRAMSAPI.Application.Interfaces;
 public interface IImplementRepository
 {
     // ImplementationMaster
-    Task<(IReadOnlyList<ImplementationMaster> Items, int TotalCount)> GetPagedMastersAsync(long tenantId, PaginationFilterDto filter, long? vehicleCategoryId = null, bool? isActive = null, CancellationToken ct = default);
+    Task<(IReadOnlyList<ImplementationMaster> Items, int TotalCount)> GetPagedMastersAsync(long tenantId, PaginationFilterDto filter, long? vehicleTypeId = null, bool? isActive = null, CancellationToken ct = default);
     Task<ImplementationMaster?> GetMasterByIdAsync(long tenantId, long id, CancellationToken ct = default);
     Task<bool> MasterNameExistsAsync(long tenantId, string name, long? excludeId = null, CancellationToken ct = default);
-    Task<bool> CategoryExistsAsync(long tenantId, long categoryId, CancellationToken ct = default);
-    Task<Dictionary<long, string>> GetCategoryNamesAsync(long tenantId, CancellationToken ct = default);
+    Task<bool> VehicleTypeExistsAsync(long tenantId, long vehicleTypeId, CancellationToken ct = default);
+    Task<Dictionary<long, string>> GetVehicleTypeNamesAsync(long tenantId, CancellationToken ct = default);
     Task<ImplementationMaster> AddMasterAsync(ImplementationMaster entity, CancellationToken ct = default);
     Task UpdateMasterAsync(ImplementationMaster entity, CancellationToken ct = default);
 
@@ -26,7 +26,7 @@ public interface IImplementRepository
 
 public interface IImplementationMasterService
 {
-    Task<ServiceResult<PagedResultDto<ImplementationMasterDto>>> GetAllAsync(long tenantId, PaginationFilterDto filter, long? vehicleCategoryId = null, bool? isActive = null, CancellationToken ct = default);
+    Task<ServiceResult<PagedResultDto<ImplementationMasterDto>>> GetAllAsync(long tenantId, PaginationFilterDto filter, long? vehicleTypeId = null, bool? isActive = null, CancellationToken ct = default);
     Task<ServiceResult<ImplementationMasterDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default);
     Task<ServiceResult<ImplementationMasterDto>> CreateAsync(long tenantId, long actorUserId, CreateImplementationMasterRequest request, CancellationToken ct = default);
     Task<ServiceResult<ImplementationMasterDto>> UpdateAsync(long tenantId, long id, UpdateImplementationMasterRequest request, bool isDeveloper = false, CancellationToken ct = default);

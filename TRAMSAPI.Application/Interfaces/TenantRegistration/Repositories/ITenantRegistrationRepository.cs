@@ -11,7 +11,6 @@ public interface ITenantRegistrationRepository
     Task RegisterAsync(
         TenantMaster tenant,
         User owner,
-        Role ownerRole,
         UserRoleMapping userRoleMapping,
         UserOtpVerification otpVerification,
         CancellationToken cancellationToken = default);

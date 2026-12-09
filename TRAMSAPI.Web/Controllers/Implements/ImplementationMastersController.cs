@@ -20,14 +20,14 @@ public class ImplementationMastersController : ApiControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] PaginationFilterDto filter,
-        [FromQuery] long? vehicleCategoryId,
+        [FromQuery] long? vehicleTypeId,
         [FromQuery] bool? isActive,
         CancellationToken ct)
     {
         if (!TryResolveTenantId(filter.TenantId, out var tenantId, out var error))
             return error!;
 
-        var result = await _service.GetAllAsync(tenantId, filter, vehicleCategoryId, isActive, ct);
+        var result = await _service.GetAllAsync(tenantId, filter, vehicleTypeId, isActive, ct);
         return FromServiceResult(result);
     }
 

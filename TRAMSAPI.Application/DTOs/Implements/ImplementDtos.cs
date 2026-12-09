@@ -9,8 +9,8 @@ public class ImplementationMasterDto
     public long ImplementationMasterId { get; set; }
     public long TenantId { get; set; }
     public bool IsGlobal => TenantId == 0;
-    public long? VehicleCategoryId { get; set; }
-    public string? CategoryName { get; set; }
+    public long? VehicleTypeId { get; set; }
+    public string? TypeName { get; set; }
     public string ImplementationName { get; set; } = string.Empty;
     public string? Description { get; set; }
     public bool IsActive { get; set; }
@@ -21,7 +21,7 @@ public class ImplementationMasterDto
 public class CreateImplementationMasterRequest
 {
     public long? TenantId { get; set; }
-    public long? VehicleCategoryId { get; set; }
+    public long? VehicleTypeId { get; set; }
 
     [Required, MaxLength(150)]
     public string ImplementationName { get; set; } = string.Empty;
@@ -34,7 +34,7 @@ public class CreateImplementationMasterRequest
 
 public class UpdateImplementationMasterRequest
 {
-    public long? VehicleCategoryId { get; set; }
+    public long? VehicleTypeId { get; set; }
 
     [Required, MaxLength(150)]
     public string ImplementationName { get; set; } = string.Empty;

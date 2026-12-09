@@ -3,6 +3,7 @@ using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Implements;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Domain.Entities;
+using TRAMSAPI.Domain.Enums;
 using TRAMSAPI.Infrastructure.Persistence;
 
 namespace TRAMSAPI.Infrastructure.Repositories;
@@ -19,7 +20,7 @@ public class ImplementRepository : IImplementRepository
     public async Task<(IReadOnlyList<ImplementationMaster> Items, int TotalCount)> GetPagedMastersAsync(
         long tenantId,
         PaginationFilterDto filter,
-        long? vehicleCategoryId = null,
+        long? vehicleTypeId = null,
         bool? isActive = null,
         CancellationToken ct = default)
     {
@@ -27,8 +28,8 @@ public class ImplementRepository : IImplementRepository
             .AsNoTracking()
             .Where(m => m.TenantId == tenantId || m.TenantId == 0);
 
-        if (vehicleCategoryId.HasValue)
-            query = query.Where(m => m.VehicleCategoryId == vehicleCategoryId.Value);
+        if (vehicleTypeId.HasValue)
+            query = query.Where(m => m.VehicleTypeId == vehicleTypeId.Value);
 
         if (isActive.HasValue)
             query = query.Where(m => m.IsActive == isActive.Value);
@@ -37,7 +38,11 @@ public class ImplementRepository : IImplementRepository
         {
             query = query.Where(m =>
                 m.ImplementationName.ToLower().Contains(s) ||
-                (m.Description != null && m.Description.ToLower().Contains(s)));
+                (m.Description != null && m.Description.ToLower().Contains(s)) ||
+                (m.VehicleTypeId.HasValue && _context.VehicleTypes.Any(t =>
+                    t.VehicleTypeId == m.VehicleTypeId.Value &&
+                    t.Status != VehicleMasterStatus.Deleted &&
+                    t.TypeName.ToLower().Contains(s))));
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -63,14 +68,17 @@ public class ImplementRepository : IImplementRepository
             (!excludeId.HasValue || m.ImplementationMasterId != excludeId.Value), ct);
     }
 
-    public Task<bool> CategoryExistsAsync(long tenantId, long categoryId, CancellationToken ct = default) =>
-        _context.VehicleCategories.AnyAsync(c => (c.TenantId == tenantId || c.TenantId == 0) && c.VehicleCategoryId == categoryId, ct);
+    public Task<bool> VehicleTypeExistsAsync(long tenantId, long vehicleTypeId, CancellationToken ct = default) =>
+        _context.VehicleTypes.AnyAsync(t =>
+            (t.TenantId == tenantId || t.TenantId == 0) &&
+            t.VehicleTypeId == vehicleTypeId &&
+            t.Status != VehicleMasterStatus.Deleted, ct);
 
-    public async Task<Dictionary<long, string>> GetCategoryNamesAsync(long tenantId, CancellationToken ct = default) =>
-        await _context.VehicleCategories
+    public async Task<Dictionary<long, string>> GetVehicleTypeNamesAsync(long tenantId, CancellationToken ct = default) =>
+        await _context.VehicleTypes
             .AsNoTracking()
-            .Where(c => c.TenantId == tenantId || c.TenantId == 0)
-            .ToDictionaryAsync(c => c.VehicleCategoryId, c => c.CategoryName, ct);
+            .Where(t => (t.TenantId == tenantId || t.TenantId == 0) && t.Status != VehicleMasterStatus.Deleted)
+            .ToDictionaryAsync(t => t.VehicleTypeId, t => t.TypeName, ct);
 
     public async Task<ImplementationMaster> AddMasterAsync(ImplementationMaster entity, CancellationToken ct = default)
     {

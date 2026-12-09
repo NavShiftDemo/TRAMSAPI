@@ -53,26 +53,13 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new DateOnlyJsonConverter());
 });
 
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
-
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        if (allowedOrigins is { Length: > 0 } && !allowedOrigins.Contains("*"))
-        {
-            policy.WithOrigins(allowedOrigins);
-        }
-        else
-        {
-            policy.SetIsOriginAllowed(_ => true);
-        }
-
-        policy.AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials()
-              .WithExposedHeaders("Content-Disposition")
-              .SetPreflightMaxAge(TimeSpan.FromHours(1));
+        policy.AllowAnyOrigin()
+              .AllowAnyHeader()
+              .AllowAnyMethod();
     });
 });
 
@@ -240,18 +227,18 @@ app.UseStatusCodePages(async statusContext =>
 });
 
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
+// if (app.Environment.IsDevelopment())
+// {
     app.UseSwagger();
     app.UseSwaggerUI(c =>
     {
         c.SwaggerEndpoint("/swagger/v1/swagger.json", "TRAMSAPI v1");
     });
-}
-else
-{
-    app.UseHttpsRedirection();
-}
+// }
+// else
+// {
+    // app.UseHttpsRedirection();
+// }
 
 // 3. Rate Limiting Middleware
 app.UseRateLimiter();

@@ -9,7 +9,7 @@ public class ImplementationMaster : ISoftDeletable
 {
     public long ImplementationMasterId { get; set; }
     public long TenantId { get; set; }
-    public long? VehicleCategoryId { get; set; }
+    public long? VehicleTypeId { get; set; }
     public string ImplementationName { get; set; } = string.Empty;
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;

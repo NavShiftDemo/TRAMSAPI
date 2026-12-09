@@ -17,13 +17,14 @@ public interface IIdentityRepository
     Task<(IReadOnlyList<User> Items, int TotalCount)> GetPagedUsersAsync(long tenantId, UserFilterDto filter, CancellationToken ct = default);
     Task<User?> GetUserByIdAsync(long tenantId, long userId, CancellationToken ct = default);
     Task<bool> UserEmailExistsAsync(string email, long? excludeUserId = null, CancellationToken ct = default);
-    Task<User> AddUserAsync(User user, IReadOnlyList<long>? roleIds, long createdBy, CancellationToken ct = default);
-    Task UpdateUserAsync(User user, IReadOnlyList<long>? roleIds, long updatedBy, CancellationToken ct = default);
+    Task<User> AddUserAsync(User user, IReadOnlyList<long>? roleIds, long createdBy, bool includeSystemRoles = false, bool includeDeveloperRole = false, CancellationToken ct = default);
+    Task UpdateUserAsync(User user, IReadOnlyList<long>? roleIds, long updatedBy, bool includeSystemRoles = false, bool includeDeveloperRole = false, CancellationToken ct = default);
     Task DeleteUserAsync(User user, CancellationToken ct = default);
 
     // Roles
-    Task<(IReadOnlyList<Role> Items, int TotalCount)> GetPagedRolesAsync(long tenantId, PaginationFilterDto filter, CancellationToken ct = default);
+    Task<(IReadOnlyList<Role> Items, int TotalCount)> GetPagedRolesAsync(long tenantId, PaginationFilterDto filter, bool includeSystemRoles = false, bool includeDeveloperRole = false, CancellationToken ct = default);
     Task<Role?> GetRoleByIdAsync(long tenantId, long roleId, CancellationToken ct = default);
+    Task<bool> UserHasSystemRoleAsync(long userId, CancellationToken ct = default);
     Task<bool> RoleNameExistsAsync(long tenantId, string roleName, long? excludeRoleId = null, CancellationToken ct = default);
     Task<Role> AddRoleAsync(Role role, CancellationToken ct = default);
     Task UpdateRoleAsync(Role role, CancellationToken ct = default);
