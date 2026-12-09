@@ -35,11 +35,8 @@ public class RateCardService : BaseService, IRateCardService
     public Task<ServiceResult<RateCardDto>> CreateAsync(long tenantId, long actorUserId, CreateRateCardRequest request, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
-            if (!await _repo.VehicleExistsAsync(tenantId, request.VehicleId, ct))
-                return ServiceResult<RateCardDto>.NotFound($"Vehicle {request.VehicleId} not found.");
-
-            if (request.ImplementAssetId.HasValue && !await _repo.ImplementAssetExistsAsync(tenantId, request.ImplementAssetId.Value, ct))
-                return ServiceResult<RateCardDto>.NotFound($"Implement asset {request.ImplementAssetId} not found.");
+            if (await ValidateTargetsAsync(tenantId, request.VehicleId, request.ImplementAssetId, ct) is { } validationError)
+                return validationError;
 
             var entity = new RateCard
             {
@@ -66,11 +63,8 @@ public class RateCardService : BaseService, IRateCardService
             if (entity == null)
                 return ServiceResult<RateCardDto>.NotFound($"Rate card {id} not found.");
 
-            if (!await _repo.VehicleExistsAsync(tenantId, request.VehicleId, ct))
-                return ServiceResult<RateCardDto>.NotFound($"Vehicle {request.VehicleId} not found.");
-
-            if (request.ImplementAssetId.HasValue && !await _repo.ImplementAssetExistsAsync(tenantId, request.ImplementAssetId.Value, ct))
-                return ServiceResult<RateCardDto>.NotFound($"Implement asset {request.ImplementAssetId} not found.");
+            if (await ValidateTargetsAsync(tenantId, request.VehicleId, request.ImplementAssetId, ct) is { } validationError)
+                return validationError;
 
             entity.VehicleId = request.VehicleId;
             entity.ImplementAssetId = request.ImplementAssetId;
@@ -86,6 +80,24 @@ public class RateCardService : BaseService, IRateCardService
             var reloaded = await _repo.GetRateCardByIdAsync(tenantId, id, ct) ?? entity;
             return ServiceResult<RateCardDto>.Ok(MapRateCard(reloaded), "Rate card updated successfully.");
         }, $"updating rate card {id}");
+
+    private async Task<ServiceResult<RateCardDto>?> ValidateTargetsAsync(
+        long tenantId,
+        long? vehicleId,
+        long? implementAssetId,
+        CancellationToken ct)
+    {
+        if (!vehicleId.HasValue && !implementAssetId.HasValue)
+            return ServiceResult<RateCardDto>.BadRequest("Either VehicleId or ImplementAssetId must be provided.");
+
+        if (vehicleId.HasValue && !await _repo.VehicleExistsAsync(tenantId, vehicleId.Value, ct))
+            return ServiceResult<RateCardDto>.NotFound($"Vehicle {vehicleId.Value} not found.");
+
+        if (implementAssetId.HasValue && !await _repo.ImplementAssetExistsAsync(tenantId, implementAssetId.Value, ct))
+            return ServiceResult<RateCardDto>.NotFound($"Implement asset {implementAssetId.Value} not found.");
+
+        return null;
+    }
 
     public Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, CancellationToken ct = default) =>
         ExecuteAsync(async () =>

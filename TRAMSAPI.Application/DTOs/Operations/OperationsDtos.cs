@@ -14,7 +14,7 @@ public class RateCardDto
 {
     public long RateCardId { get; set; }
     public long TenantId { get; set; }
-    public long VehicleId { get; set; }
+    public long? VehicleId { get; set; }
     public string? VehicleNumber { get; set; }
     public long? ImplementAssetId { get; set; }
     public string? ImplementCode { get; set; }
@@ -29,12 +29,38 @@ public class RateCardDto
     public DateTime? UpdatedAt { get; set; }
 }
 
-public class CreateRateCardRequest
+internal static class RateCardTargetValidation
+{
+    public static IEnumerable<ValidationResult> Validate(long? vehicleId, long? implementAssetId)
+    {
+        if (!vehicleId.HasValue && !implementAssetId.HasValue)
+        {
+            yield return new ValidationResult(
+                "Either VehicleId or ImplementAssetId must be provided.",
+                new[] { nameof(CreateRateCardRequest.VehicleId), nameof(CreateRateCardRequest.ImplementAssetId) });
+        }
+
+        if (vehicleId is <= 0)
+        {
+            yield return new ValidationResult(
+                "VehicleId must be greater than 0.",
+                new[] { nameof(CreateRateCardRequest.VehicleId) });
+        }
+
+        if (implementAssetId is <= 0)
+        {
+            yield return new ValidationResult(
+                "ImplementAssetId must be greater than 0.",
+                new[] { nameof(CreateRateCardRequest.ImplementAssetId) });
+        }
+    }
+}
+
+public class CreateRateCardRequest : IValidatableObject
 {
     public long TenantId { get; set; }
 
-    [Range(1, long.MaxValue)]
-    public long VehicleId { get; set; }
+    public long? VehicleId { get; set; }
 
     public long? ImplementAssetId { get; set; }
     public UnitsType CalculationType_1 { get; set; } = UnitsType.Hours;
@@ -48,12 +74,14 @@ public class CreateRateCardRequest
 
     [Range(typeof(decimal), "0", "999999999999.99")]
     public decimal? WaitingTimeCharge { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
+        RateCardTargetValidation.Validate(VehicleId, ImplementAssetId);
 }
 
-public class UpdateRateCardRequest
+public class UpdateRateCardRequest : IValidatableObject
 {
-    [Range(1, long.MaxValue)]
-    public long VehicleId { get; set; }
+    public long? VehicleId { get; set; }
 
     public long? ImplementAssetId { get; set; }
     public UnitsType CalculationType_1 { get; set; } = UnitsType.Hours;
@@ -67,6 +95,9 @@ public class UpdateRateCardRequest
 
     [Range(typeof(decimal), "0", "999999999999.99")]
     public decimal? WaitingTimeCharge { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
+        RateCardTargetValidation.Validate(VehicleId, ImplementAssetId);
 }
 
 public class JobFilterDto : PaginationFilterDto
