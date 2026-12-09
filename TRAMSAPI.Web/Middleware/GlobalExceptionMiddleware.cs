@@ -1,6 +1,7 @@
 using System.Text.Json;
 using TRAMSAPI.Application.Common.Exceptions;
 using TRAMSAPI.Application.DTOs.Common;
+using TRAMSAPI.Application.Services;
 using TRAMSAPI.Domain.Entities;
 using TRAMSAPI.Domain.Enums;
 using TRAMSAPI.Infrastructure.Persistence;
@@ -53,6 +54,7 @@ public class GlobalExceptionMiddleware
             KeyNotFoundException => (StatusCodes.Status404NotFound, null),
             OperationCanceledException => (StatusCodes.Status408RequestTimeout, null),
             TimeoutException => (StatusCodes.Status408RequestTimeout, null),
+            _ when BaseService.IsTransientDatabaseFailure(ex) => (StatusCodes.Status503ServiceUnavailable, null),
             InvalidOperationException => (StatusCodes.Status409Conflict, null),
             _ => (StatusCodes.Status500InternalServerError, null)
         };
@@ -73,6 +75,7 @@ public class GlobalExceptionMiddleware
 
         var message = statusCode switch
         {
+            StatusCodes.Status503ServiceUnavailable => "The database service is temporarily unavailable. Please try again shortly.",
             >= 500 => "An unexpected server error occurred while processing your request. Please try again or contact support.",
             StatusCodes.Status408RequestTimeout => "The request timed out before completion. Please try again.",
             StatusCodes.Status400BadRequest when ex is BadHttpRequestException => "The submitted request format is invalid. Please check your payload and try again.",

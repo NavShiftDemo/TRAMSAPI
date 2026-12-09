@@ -87,6 +87,7 @@ public class JobDto
     public long DriverId { get; set; }
     public string? DriverName { get; set; }
     public long CustomerId { get; set; }
+    public string? CustomerName { get; set; }
     public int From { get; set; }
     public int? To { get; set; }
     public int? AdditionalDetails { get; set; }
@@ -95,6 +96,14 @@ public class JobDto
     public string JobKey { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+}
+
+public class CustomerDropdownDto
+{
+    public long UserId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Email { get; set; }
+    public string PhoneNo { get; set; } = string.Empty;
 }
 
 public class CreateJobRequest
