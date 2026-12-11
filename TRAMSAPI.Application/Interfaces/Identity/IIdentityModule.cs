@@ -24,16 +24,19 @@ public interface IIdentityRepository
     // Roles
     Task<(IReadOnlyList<Role> Items, int TotalCount)> GetPagedRolesAsync(long tenantId, PaginationFilterDto filter, bool includeSystemRoles = false, bool includeDeveloperRole = false, CancellationToken ct = default);
     Task<Role?> GetRoleByIdAsync(long tenantId, long roleId, CancellationToken ct = default);
+    Task<IReadOnlyList<Role>> GetRolesByIdsAsync(long tenantId, IReadOnlyList<long> roleIds, CancellationToken ct = default);
     Task<bool> UserHasSystemRoleAsync(long userId, CancellationToken ct = default);
     Task<bool> RoleNameExistsAsync(long tenantId, string roleName, long? excludeRoleId = null, CancellationToken ct = default);
     Task<Role> AddRoleAsync(Role role, CancellationToken ct = default);
     Task UpdateRoleAsync(Role role, CancellationToken ct = default);
 
     // UserRoleMappings
-    Task<(IReadOnlyList<UserRoleMapping> Items, int TotalCount)> GetPagedUserRolesAsync(long tenantId, PaginationFilterDto filter, long? userId = null, long? roleId = null, CancellationToken ct = default);
+    Task<(IReadOnlyList<UserRoleMapping> Items, int TotalCount)> GetPagedUserRolesAsync(long tenantId, PaginationFilterDto filter, long? userId = null, long? roleId = null, bool includeSystemRoles = false, bool includeDeveloperRole = false, CancellationToken ct = default);
     Task<UserRoleMapping?> GetUserRoleByIdAsync(long tenantId, long userRoleId, CancellationToken ct = default);
     Task<bool> UserRoleExistsAsync(long tenantId, long userId, long roleId, CancellationToken ct = default);
     Task<UserRoleMapping> AddUserRoleAsync(UserRoleMapping mapping, CancellationToken ct = default);
+    Task<IReadOnlyList<UserRoleMapping>> AssignUserRolesAsync(long tenantId, long userId, IReadOnlyList<long> roleIds, long actorUserId, CancellationToken ct = default);
+    Task<IReadOnlyList<UserRoleMapping>> SyncUserRolesAsync(long tenantId, long userId, IReadOnlyList<long> roleIds, long actorUserId, bool includeSystemRoles = false, bool includeDeveloperRole = false, CancellationToken ct = default);
     Task UpdateUserRoleAsync(UserRoleMapping mapping, CancellationToken ct = default);
 
     // Drivers
@@ -75,6 +78,8 @@ public interface IUserRoleService
 {
     Task<ServiceResult<PagedResultDto<UserRoleMappingDto>>> GetAllAsync(long tenantId, PaginationFilterDto filter, long? userId = null, long? roleId = null, CancellationToken ct = default);
     Task<ServiceResult<UserRoleMappingDto>> AssignAsync(long tenantId, long actorUserId, CreateUserRoleMappingRequest request, CancellationToken ct = default);
+    Task<ServiceResult<List<UserRoleMappingDto>>> SyncAsync(long tenantId, long actorUserId, SyncUserRolesRequest request, CancellationToken ct = default);
+    Task<ServiceResult<UserRoleMappingDto>> UpdateAsync(long tenantId, long id, long actorUserId, UpdateUserRoleMappingRequest request, CancellationToken ct = default);
     Task<ServiceResult<bool>> ToggleStatusAsync(long tenantId, long id, bool isActive, CancellationToken ct = default);
     Task<ServiceResult<bool>> RemoveAsync(long tenantId, long id, CancellationToken ct = default);
 }

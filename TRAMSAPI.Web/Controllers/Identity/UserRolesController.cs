@@ -40,6 +40,27 @@ public class UserRolesController : ApiControllerBase
         return FromServiceResult(result);
     }
 
+    [HttpPost("sync")]
+    public async Task<IActionResult> Sync([FromBody] SyncUserRolesRequest request, CancellationToken ct)
+    {
+        if (!TryResolveTenantAndUser(request.TenantId, out var tenantId, out var actorUserId, out var error))
+            return error!;
+
+        var result = await _service.SyncAsync(tenantId, actorUserId, request, ct);
+        return FromServiceResult(result);
+    }
+
+    [HttpPut("{id:long}")]
+    public async Task<IActionResult> Update(long id, [FromQuery] long? tenantId, [FromBody] UpdateUserRoleMappingRequest request, CancellationToken ct)
+    {
+        var requestedTenantId = tenantId ?? (request.TenantId > 0 ? request.TenantId : (long?)null);
+        if (!TryResolveTenantAndUser(requestedTenantId, out var resolvedTenantId, out var actorUserId, out var error))
+            return error!;
+
+        var result = await _service.UpdateAsync(resolvedTenantId, id, actorUserId, request, ct);
+        return FromServiceResult(result);
+    }
+
     [HttpPatch("{id:long}/status")]
     public async Task<IActionResult> ToggleStatus(long id, [FromQuery] bool isActive, [FromQuery] long? tenantId, CancellationToken ct)
     {

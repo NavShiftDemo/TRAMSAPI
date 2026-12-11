@@ -172,6 +172,14 @@ public class UserService : BaseService, IUserService
             };
 
             var (includeSystemRoles, includeDeveloperRole) = await RoleVisibilityHelper.ResolveAsync(_repo, _currentUser, ct);
+            if (request.RoleIds is { Count: > 0 })
+            {
+                var (_, roleError) = await RoleVisibilityHelper.ValidateRequestedRolesAsync<UserDto>(
+                    _repo, tenantId, request.RoleIds, includeSystemRoles, includeDeveloperRole, requireAtLeastOne: false, ct);
+                if (roleError != null)
+                    return roleError;
+            }
+
             var created = await _repo.AddUserAsync(user, request.RoleIds, actorUserId, includeSystemRoles, includeDeveloperRole, ct);
             return ServiceResult<UserDto>.Created(MapUser(created), "User created successfully.");
         }, "creating user");
@@ -202,6 +210,14 @@ public class UserService : BaseService, IUserService
             }
 
             var (includeSystemRoles, includeDeveloperRole) = await RoleVisibilityHelper.ResolveAsync(_repo, _currentUser, ct);
+            if (request.RoleIds is { Count: > 0 })
+            {
+                var (_, roleError) = await RoleVisibilityHelper.ValidateRequestedRolesAsync<UserDto>(
+                    _repo, tenantId, request.RoleIds, includeSystemRoles, includeDeveloperRole, requireAtLeastOne: false, ct);
+                if (roleError != null)
+                    return roleError;
+            }
+
             await _repo.UpdateUserAsync(user, request.RoleIds, actorUserId, includeSystemRoles, includeDeveloperRole, ct);
             _memoryCache.Remove(CacheKeys.ActiveUserStatus(id));
             _memoryCache.Remove(CacheKeys.UserAllowedMenus(tenantId, id));
@@ -265,6 +281,48 @@ internal static class RoleVisibilityHelper
         if (string.Equals(role.RoleName, "Developer", StringComparison.OrdinalIgnoreCase) && !includeDeveloperRole)
             return false;
         return true;
+    }
+
+    public static List<long> CollectRoleIds(long? singleRoleId, IReadOnlyList<long>? roleIds)
+    {
+        var combined = new List<long>();
+        if (roleIds != null)
+            combined.AddRange(roleIds.Where(id => id > 0));
+        if (singleRoleId is > 0)
+            combined.Add(singleRoleId.Value);
+        return combined.Distinct().ToList();
+    }
+
+    public static async Task<(IReadOnlyList<long> ValidRoleIds, ServiceResult<T>? Error)> ValidateRequestedRolesAsync<T>(
+        IIdentityRepository repo,
+        long tenantId,
+        IReadOnlyList<long> requestedRoleIds,
+        bool includeSystemRoles,
+        bool includeDeveloperRole,
+        bool requireAtLeastOne,
+        CancellationToken ct)
+    {
+        var ids = requestedRoleIds.Where(id => id > 0).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return requireAtLeastOne
+                ? (ids, ServiceResult<T>.BadRequest("Select at least one role."))
+                : (ids, null);
+        }
+
+        var roles = await repo.GetRolesByIdsAsync(tenantId, ids, ct);
+        if (roles.Count != ids.Count)
+            return (ids, ServiceResult<T>.NotFound("One or more selected roles were not found."));
+
+        var inactiveRole = roles.FirstOrDefault(r => !r.IsActive);
+        if (inactiveRole != null)
+            return (ids, ServiceResult<T>.BadRequest($"Role '{inactiveRole.RoleName}' is inactive and cannot be assigned."));
+
+        var restrictedRole = roles.FirstOrDefault(r => !CanAccessRole(r, includeSystemRoles, includeDeveloperRole));
+        if (restrictedRole != null)
+            return (ids, ServiceResult<T>.Forbidden($"You are not authorized to assign restricted role '{restrictedRole.RoleName}'."));
+
+        return (ids, null);
     }
 }
 
@@ -399,7 +457,9 @@ public class UserRoleService : BaseService, IUserRoleService
         CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
-            var (items, total) = await _repo.GetPagedUserRolesAsync(tenantId, filter, userId, roleId, ct);
+            var (includeSystemRoles, includeDeveloperRole) = await RoleVisibilityHelper.ResolveAsync(_repo, _currentUser, ct);
+            var (items, total) = await _repo.GetPagedUserRolesAsync(
+                tenantId, filter, userId, roleId, includeSystemRoles, includeDeveloperRole, ct);
             return ServiceResult<PagedResultDto<UserRoleMappingDto>>.Ok(
                 PagedResultDto<UserRoleMappingDto>.Create(items.Select(MapMapping).ToList(), total, filter.NormalizedPageNumber, filter.NormalizedPageSize));
         }, "retrieving user role assignments");
@@ -411,31 +471,83 @@ public class UserRoleService : BaseService, IUserRoleService
             if (user == null)
                 return ServiceResult<UserRoleMappingDto>.NotFound($"User {request.UserId} not found in tenant.");
 
-            var role = await _repo.GetRoleByIdAsync(tenantId, request.RoleId, ct);
-            if (role == null)
-                return ServiceResult<UserRoleMappingDto>.NotFound($"Role {request.RoleId} not found.");
+            var requestedIds = RoleVisibilityHelper.CollectRoleIds(request.RoleId, request.RoleIds);
+            var (includeSystemRoles, includeDeveloperRole) = await RoleVisibilityHelper.ResolveAsync(_repo, _currentUser, ct);
+            var (validIds, roleError) = await RoleVisibilityHelper.ValidateRequestedRolesAsync<UserRoleMappingDto>(
+                _repo, tenantId, requestedIds, includeSystemRoles, includeDeveloperRole, requireAtLeastOne: true, ct);
+            if (roleError != null)
+                return roleError;
+
+            var added = await _repo.AssignUserRolesAsync(tenantId, request.UserId, validIds, actorUserId, ct);
+            if (added.Count == 0)
+                return ServiceResult<UserRoleMappingDto>.Conflict("Selected role(s) are already assigned to the user.");
+
+            _memoryCache.Remove(CacheKeys.UserAllowedMenus(tenantId, request.UserId));
+            var message = added.Count == 1
+                ? "Role assigned to user successfully."
+                : $"{added.Count} roles assigned to user successfully.";
+            return ServiceResult<UserRoleMappingDto>.Created(MapMapping(added[0]), message);
+        }, "assigning role to user");
+
+    public Task<ServiceResult<List<UserRoleMappingDto>>> SyncAsync(long tenantId, long actorUserId, SyncUserRolesRequest request, CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var user = await _repo.GetUserByIdAsync(tenantId, request.UserId, ct);
+            if (user == null)
+                return ServiceResult<List<UserRoleMappingDto>>.NotFound($"User {request.UserId} not found in tenant.");
 
             var (includeSystemRoles, includeDeveloperRole) = await RoleVisibilityHelper.ResolveAsync(_repo, _currentUser, ct);
-            if (!RoleVisibilityHelper.CanAccessRole(role, includeSystemRoles, includeDeveloperRole))
-                return ServiceResult<UserRoleMappingDto>.Forbidden("You are not authorized to assign this system role.");
+            var (validIds, roleError) = await RoleVisibilityHelper.ValidateRequestedRolesAsync<List<UserRoleMappingDto>>(
+                _repo, tenantId, request.RoleIds, includeSystemRoles, includeDeveloperRole, requireAtLeastOne: false, ct);
+            if (roleError != null)
+                return roleError;
 
-            if (await _repo.UserRoleExistsAsync(tenantId, request.UserId, request.RoleId, ct))
-                return ServiceResult<UserRoleMappingDto>.Conflict("This role is already assigned to the user.");
-
-            var entity = new UserRoleMapping
-            {
-                TenantId = tenantId,
-                UserId = request.UserId,
-                RoleId = request.RoleId,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-                CreatedBy = actorUserId
-            };
-
-            var created = await _repo.AddUserRoleAsync(entity, ct);
+            var synced = await _repo.SyncUserRolesAsync(
+                tenantId, request.UserId, validIds, actorUserId, includeSystemRoles, includeDeveloperRole, ct);
             _memoryCache.Remove(CacheKeys.UserAllowedMenus(tenantId, request.UserId));
-            return ServiceResult<UserRoleMappingDto>.Created(MapMapping(created), "Role assigned to user successfully.");
-        }, "assigning role to user");
+
+            var visibleMappings = synced
+                .Where(m => m.Role != null && RoleVisibilityHelper.CanAccessRole(m.Role, includeSystemRoles, includeDeveloperRole))
+                .Select(MapMapping)
+                .ToList();
+
+            return ServiceResult<List<UserRoleMappingDto>>.Ok(visibleMappings, "User roles synchronized successfully.");
+        }, "synchronizing user roles");
+
+    public Task<ServiceResult<UserRoleMappingDto>> UpdateAsync(long tenantId, long id, long actorUserId, UpdateUserRoleMappingRequest request, CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var mapping = await _repo.GetUserRoleByIdAsync(tenantId, id, ct);
+            if (mapping == null)
+                return ServiceResult<UserRoleMappingDto>.NotFound($"User role mapping {id} not found.");
+
+            var (includeSystemRoles, includeDeveloperRole) = await RoleVisibilityHelper.ResolveAsync(_repo, _currentUser, ct);
+            if (mapping.Role != null && !RoleVisibilityHelper.CanAccessRole(mapping.Role, includeSystemRoles, includeDeveloperRole))
+                return ServiceResult<UserRoleMappingDto>.Forbidden("You are not authorized to modify this system role assignment.");
+
+            if (request.RoleIds != null || request.RoleId.HasValue)
+            {
+                var requestedIds = RoleVisibilityHelper.CollectRoleIds(request.RoleId, request.RoleIds);
+                var (validIds, roleError) = await RoleVisibilityHelper.ValidateRequestedRolesAsync<UserRoleMappingDto>(
+                    _repo, tenantId, requestedIds, includeSystemRoles, includeDeveloperRole, requireAtLeastOne: true, ct);
+                if (roleError != null)
+                    return roleError;
+
+                var synced = await _repo.SyncUserRolesAsync(
+                    tenantId, mapping.UserId, validIds, actorUserId, includeSystemRoles, includeDeveloperRole, ct);
+                _memoryCache.Remove(CacheKeys.UserAllowedMenus(tenantId, mapping.UserId));
+
+                var primary = synced.FirstOrDefault(m => m.UserRoleId == id)
+                    ?? synced.FirstOrDefault(m => m.IsActive && validIds.Contains(m.RoleId))
+                    ?? mapping;
+                return ServiceResult<UserRoleMappingDto>.Ok(MapMapping(primary), "User roles updated successfully.");
+            }
+
+            mapping.IsActive = request.IsActive;
+            await _repo.UpdateUserRoleAsync(mapping, ct);
+            _memoryCache.Remove(CacheKeys.UserAllowedMenus(tenantId, mapping.UserId));
+            return ServiceResult<UserRoleMappingDto>.Ok(MapMapping(mapping), "User role assignment updated successfully.");
+        }, $"updating user role mapping {id}");
 
     public Task<ServiceResult<bool>> ToggleStatusAsync(long tenantId, long id, bool isActive, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
