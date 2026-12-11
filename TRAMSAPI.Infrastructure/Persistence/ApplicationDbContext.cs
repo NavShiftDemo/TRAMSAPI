@@ -15,7 +15,8 @@ public class ApplicationDbContext : DbContext
     {
         nameof(User.PasswordHash),
         nameof(User.ProfileImage),
-        nameof(UserOtpVerification.OtpHash)
+        nameof(UserOtpVerification.OtpHash),
+        nameof(AccountNumber.AccountNo)
     };
 
     private readonly ICurrentUser? _currentUser;
