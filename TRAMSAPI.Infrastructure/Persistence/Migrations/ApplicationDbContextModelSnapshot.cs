@@ -85,6 +85,1141 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("tb_trams_access_permission_mapping", "trams");
+
+                    b.HasData(
+                        new
+                        {
+                            AccessPermissionId = 1L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 1L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 2L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 2L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 3L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 2L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 4L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 2L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 5L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 2L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 6L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 3L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 7L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 3L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 8L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 3L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 9L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 3L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 10L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 4L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 11L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 4L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 12L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 4L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 13L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 4L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 14L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 5L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 15L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 5L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 16L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 5L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 17L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 5L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 18L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 6L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 19L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 6L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 20L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 6L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 21L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 6L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 22L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 7L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 23L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 7L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 24L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 8L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 25L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 8L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 26L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 8L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 27L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 8L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 28L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 9L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 29L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 9L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 30L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 9L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 31L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 9L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 32L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 10L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 33L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 10L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 34L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 10L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 35L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 10L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 36L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 11L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 37L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 12L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 38L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 13L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 39L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 13L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 40L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 13L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 41L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 13L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 42L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 14L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 43L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 14L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 44L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 14L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 45L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 14L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 46L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 15L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 47L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 15L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 48L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 15L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 49L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 15L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 50L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 16L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 51L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 16L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 52L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 16L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 53L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 16L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 54L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 17L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 55L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 17L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 56L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 17L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 57L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 17L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 58L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 18L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 59L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 18L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 60L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 18L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 61L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 18L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 62L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 19L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 63L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 19L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 64L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 19L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 65L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 19L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 66L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 20L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 67L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 20L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 68L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 20L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 69L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 20L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 70L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 21L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 71L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 21L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 72L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 21L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 73L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 21L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 74L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 22L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 75L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 22L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 76L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 22L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 77L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 22L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 78L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 23L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 79L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 23L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 80L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 23L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 81L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 23L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 82L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 24L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 83L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 24L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 84L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 24L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 85L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 24L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 86L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 25L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 87L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 26L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 88L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 28L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 89L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 28L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 90L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 29L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 91L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 30L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 92L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 31L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 93L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 31L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 94L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 31L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 95L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 31L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 96L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 32L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 97L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 32L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 98L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 32L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 99L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 32L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 100L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 33L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 101L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 33L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 102L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 33L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        },
+                        new
+                        {
+                            AccessPermissionId = 103L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 33L,
+                            RoleId = 2L,
+                            TenantId = 1L
+                        });
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.AccountNumber", b =>
@@ -202,6 +1337,44 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasKey("ActionId");
 
                     b.ToTable("tb_trams_action_master", "trams");
+
+                    b.HasData(
+                        new
+                        {
+                            ActionId = 1L,
+                            ActionName = "View",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "View access",
+                            IsActive = true,
+                            IsDelete = false
+                        },
+                        new
+                        {
+                            ActionId = 2L,
+                            ActionName = "Create",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Create new record",
+                            IsActive = true,
+                            IsDelete = false
+                        },
+                        new
+                        {
+                            ActionId = 3L,
+                            ActionName = "Edit",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Edit existing record",
+                            IsActive = true,
+                            IsDelete = false
+                        },
+                        new
+                        {
+                            ActionId = 4L,
+                            ActionName = "Delete",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Delete record",
+                            IsActive = true,
+                            IsDelete = false
+                        });
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.AdditionalJob", b =>
@@ -1040,6 +2213,1070 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasIndex("MenuId");
 
                     b.ToTable("tb_trams_menu_action_mapping", "trams");
+
+                    b.HasData(
+                        new
+                        {
+                            MenuActionMappingId = 1L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 1L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 2L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 2L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 3L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 2L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 4L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 2L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 5L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 2L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 6L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 3L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 7L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 3L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 8L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 3L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 9L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 3L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 10L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 4L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 11L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 4L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 12L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 4L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 13L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 4L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 14L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 5L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 15L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 5L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 16L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 5L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 17L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 5L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 18L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 6L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 19L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 6L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 20L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 6L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 21L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 6L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 22L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 7L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 23L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 7L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 24L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 7L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 25L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 7L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 26L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 8L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 27L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 8L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 28L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 8L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 29L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 8L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 30L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 9L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 31L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 9L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 32L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 9L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 33L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 9L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 34L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 10L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 35L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 10L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 36L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 10L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 37L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 10L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 38L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 11L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 39L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 12L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 40L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 13L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 41L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 13L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 42L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 13L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 43L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 13L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 44L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 14L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 45L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 14L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 46L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 14L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 47L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 14L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 48L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 15L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 49L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 15L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 50L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 15L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 51L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 15L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 52L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 16L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 53L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 16L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 54L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 16L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 55L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 16L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 56L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 17L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 57L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 17L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 58L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 17L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 59L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 17L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 60L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 18L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 61L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 18L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 62L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 18L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 63L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 18L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 64L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 19L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 65L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 19L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 66L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 19L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 67L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 19L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 68L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 20L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 69L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 20L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 70L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 20L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 71L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 20L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 72L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 21L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 73L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 21L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 74L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 21L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 75L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 21L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 76L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 22L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 77L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 22L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 78L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 22L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 79L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 22L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 80L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 23L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 81L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 23L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 82L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 23L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 83L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 23L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 84L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 24L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 85L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 24L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 86L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 24L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 87L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 24L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 88L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 25L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 89L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 26L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 90L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 27L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 91L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 28L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 92L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 28L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 93L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 29L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 94L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 30L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 95L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 31L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 96L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 31L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 97L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 31L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 98L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 31L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 99L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 32L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 100L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 32L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 101L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 32L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 102L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 32L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 103L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 33L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 104L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 33L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 105L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 33L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 106L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 33L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 107L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 34L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 108L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 34L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 109L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 34L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 110L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 34L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 111L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 35L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 112L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 35L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 113L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 35L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 114L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 35L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 115L,
+                            ActionId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 36L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 116L,
+                            ActionId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 36L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 117L,
+                            ActionId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 36L
+                        },
+                        new
+                        {
+                            MenuActionMappingId = 118L,
+                            ActionId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            IsDelete = false,
+                            MenuId = 36L
+                        });
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.MenuMaster", b =>
@@ -1059,6 +3296,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
 
+                    b.Property<int>("DisplayOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("display_order");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1070,6 +3313,12 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_delete");
+
+                    b.Property<bool>("IsSystemMenu")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_system_menu");
 
                     b.Property<string>("MenuKey")
                         .IsRequired()
@@ -1083,13 +3332,441 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("menu_name");
 
+                    b.Property<long?>("ParentMenuId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("parent_menu_id");
+
                     b.HasKey("MenuId");
 
                     b.HasIndex("MenuKey")
                         .IsUnique()
                         .HasFilter("is_delete = false");
 
+                    b.HasIndex("ParentMenuId");
+
                     b.ToTable("tb_trams_menu_master", "trams");
+
+                    b.HasData(
+                        new
+                        {
+                            MenuId = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 1,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "dashboard",
+                            MenuName = "Dashboard"
+                        },
+                        new
+                        {
+                            MenuId = 7L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 2,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "organizations",
+                            MenuName = "Organizations"
+                        },
+                        new
+                        {
+                            MenuId = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 3,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "vehicles",
+                            MenuName = "Vehicles"
+                        },
+                        new
+                        {
+                            MenuId = 13L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 1,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "vehicle_categories",
+                            MenuName = "Vehicle Categories",
+                            ParentMenuId = 3L
+                        },
+                        new
+                        {
+                            MenuId = 14L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 2,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "vehicle_types",
+                            MenuName = "Vehicle Types",
+                            ParentMenuId = 3L
+                        },
+                        new
+                        {
+                            MenuId = 15L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 3,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "vehicle_brands",
+                            MenuName = "Vehicle Brands",
+                            ParentMenuId = 3L
+                        },
+                        new
+                        {
+                            MenuId = 16L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 4,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "fuel_types",
+                            MenuName = "Fuel Types",
+                            ParentMenuId = 3L
+                        },
+                        new
+                        {
+                            MenuId = 8L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 4,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "implements",
+                            MenuName = "Implements"
+                        },
+                        new
+                        {
+                            MenuId = 17L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 1,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "implementation_masters",
+                            MenuName = "Implementation Masters",
+                            ParentMenuId = 8L
+                        },
+                        new
+                        {
+                            MenuId = 9L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 5,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "drivers",
+                            MenuName = "Drivers"
+                        },
+                        new
+                        {
+                            MenuId = 4L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 6,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "jobs",
+                            MenuName = "Jobs & Billing"
+                        },
+                        new
+                        {
+                            MenuId = 18L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 1,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "waiting_charges",
+                            MenuName = "Waiting Charges",
+                            ParentMenuId = 4L
+                        },
+                        new
+                        {
+                            MenuId = 19L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 2,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "rate_cards",
+                            MenuName = "Rate Cards",
+                            ParentMenuId = 4L
+                        },
+                        new
+                        {
+                            MenuId = 20L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 3,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "job_payments",
+                            MenuName = "Job Payments",
+                            ParentMenuId = 4L
+                        },
+                        new
+                        {
+                            MenuId = 5L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 7,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "maintenance",
+                            MenuName = "Maintenance"
+                        },
+                        new
+                        {
+                            MenuId = 21L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 1,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "maintenance_types",
+                            MenuName = "Maintenance Types",
+                            ParentMenuId = 5L
+                        },
+                        new
+                        {
+                            MenuId = 6L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 8,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "expenses",
+                            MenuName = "Expenses"
+                        },
+                        new
+                        {
+                            MenuId = 22L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 1,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "expense_categories",
+                            MenuName = "Expense Categories",
+                            ParentMenuId = 6L
+                        },
+                        new
+                        {
+                            MenuId = 10L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 9,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "financials",
+                            MenuName = "Payroll & Accounts"
+                        },
+                        new
+                        {
+                            MenuId = 23L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 1,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "salary_configs",
+                            MenuName = "Salary Configs",
+                            ParentMenuId = 10L
+                        },
+                        new
+                        {
+                            MenuId = 24L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 2,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "bank_accounts",
+                            MenuName = "Bank Accounts",
+                            ParentMenuId = 10L
+                        },
+                        new
+                        {
+                            MenuId = 11L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 10,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "reports",
+                            MenuName = "Reports"
+                        },
+                        new
+                        {
+                            MenuId = 25L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 1,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "vehicle_utilization_report",
+                            MenuName = "Vehicle Utilization",
+                            ParentMenuId = 11L
+                        },
+                        new
+                        {
+                            MenuId = 26L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 2,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "driver_payroll_report",
+                            MenuName = "Driver Payroll",
+                            ParentMenuId = 11L
+                        },
+                        new
+                        {
+                            MenuId = 12L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 11,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "audit_logs",
+                            MenuName = "System Logs"
+                        },
+                        new
+                        {
+                            MenuId = 27L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 1,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = true,
+                            MenuKey = "data_audits",
+                            MenuName = "Data Audits",
+                            ParentMenuId = 12L
+                        },
+                        new
+                        {
+                            MenuId = 28L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 2,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "client_error_cache",
+                            MenuName = "UI Error Cache",
+                            ParentMenuId = 12L
+                        },
+                        new
+                        {
+                            MenuId = 29L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 3,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "login_history",
+                            MenuName = "Login History",
+                            ParentMenuId = 12L
+                        },
+                        new
+                        {
+                            MenuId = 30L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 4,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "table_catalog",
+                            MenuName = "Table Catalog",
+                            ParentMenuId = 12L
+                        },
+                        new
+                        {
+                            MenuId = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 12,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "settings",
+                            MenuName = "Users & Access"
+                        },
+                        new
+                        {
+                            MenuId = 31L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 1,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "roles",
+                            MenuName = "Roles",
+                            ParentMenuId = 2L
+                        },
+                        new
+                        {
+                            MenuId = 32L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 2,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "user_roles",
+                            MenuName = "User Roles",
+                            ParentMenuId = 2L
+                        },
+                        new
+                        {
+                            MenuId = 33L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 3,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = false,
+                            MenuKey = "role_permissions",
+                            MenuName = "Role Permissions",
+                            ParentMenuId = 2L
+                        },
+                        new
+                        {
+                            MenuId = 34L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 4,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = true,
+                            MenuKey = "menus",
+                            MenuName = "Menus",
+                            ParentMenuId = 2L
+                        },
+                        new
+                        {
+                            MenuId = 35L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 5,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = true,
+                            MenuKey = "actions",
+                            MenuName = "Actions",
+                            ParentMenuId = 2L
+                        },
+                        new
+                        {
+                            MenuId = 36L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayOrder = 6,
+                            IsActive = true,
+                            IsDelete = false,
+                            IsSystemMenu = true,
+                            MenuKey = "menu_actions",
+                            MenuName = "Menu Actions",
+                            ParentMenuId = 2L
+                        });
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.RateCard", b =>
@@ -2386,6 +5063,16 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.Navigation("Menu");
                 });
 
+            modelBuilder.Entity("TRAMSAPI.Domain.Entities.MenuMaster", b =>
+                {
+                    b.HasOne("TRAMSAPI.Domain.Entities.MenuMaster", "ParentMenu")
+                        .WithMany("SubMenus")
+                        .HasForeignKey("ParentMenuId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentMenu");
+                });
+
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.RateCard", b =>
                 {
                     b.HasOne("TRAMSAPI.Domain.Entities.ImplementAsset", "ImplementAsset")
@@ -2569,6 +5256,8 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.Navigation("AccessPermissionMappings");
 
                     b.Navigation("MenuActionMappings");
+
+                    b.Navigation("SubMenus");
                 });
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.Role", b =>
