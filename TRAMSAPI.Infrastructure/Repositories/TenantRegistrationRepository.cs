@@ -57,9 +57,9 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
 
             // 2. Reuse the shared seeded Owner role (TenantId = 0) across all tenants instead of creating per-tenant Owner roles.
             var ownerRole = await _context.Roles
-                .FirstOrDefaultAsync(r => r.TenantId == 0 && r.RoleId == UserSeedData.OwnerRoleId, cancellationToken)
+                .FirstOrDefaultAsync(r => r.TenantId == 0 && r.RoleId == UserSeedData.OwnerRoleId, ct)
                 ?? await _context.Roles
-                    .FirstOrDefaultAsync(r => r.TenantId == 0 && r.RoleName.ToLower() == "owner", cancellationToken);
+                    .FirstOrDefaultAsync(r => r.TenantId == 0 && r.RoleName.ToLower() == "owner", ct);
 
             if (ownerRole == null)
             {
@@ -72,8 +72,8 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
                 };
-                await _context.Roles.AddAsync(ownerRole, cancellationToken);
-                await _context.SaveChangesAsync(cancellationToken);
+                await _context.Roles.AddAsync(ownerRole, ct);
+                await _context.SaveChangesAsync(ct);
             }
 
             // 3. Create inactive Owner user, role mapping to shared Owner role & OTP in one batch
@@ -83,9 +83,9 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
             userRoleMapping.RoleId = ownerRole.RoleId;
             otpVerification.User = owner;
 
-            await _context.Users.AddAsync(owner, cancellationToken);
-            await _context.UserRoleMappings.AddAsync(userRoleMapping, cancellationToken);
-            await _context.UserOtpVerifications.AddAsync(otpVerification, cancellationToken);
+            await _context.Users.AddAsync(owner, ct);
+            await _context.UserRoleMappings.AddAsync(userRoleMapping, ct);
+            await _context.UserOtpVerifications.AddAsync(otpVerification, ct);
 
             await _context.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
@@ -138,7 +138,7 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
         CancellationToken cancellationToken = default) =>
         _context.ExecuteInTransactionAsync(async () =>
         {
-            var tenant = await _context.TenantMasters.FirstOrDefaultAsync(t => t.TenantId == tenantId, cancellationToken);
+            var tenant = await _context.TenantMasters.FirstOrDefaultAsync(t => t.TenantId == tenantId, ct);
             if (tenant != null)
             {
                 tenant.IsActive = true;
@@ -147,7 +147,7 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
                 tenant.UpdatedBy = userId;
             }
 
-            var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == userId, ct);
             if (user != null)
             {
                 user.IsActive = true;
@@ -158,7 +158,7 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
 
             if (otpId.HasValue)
             {
-                var otp = await _context.UserOtpVerifications.FirstOrDefaultAsync(o => o.OtpId == otpId.Value, cancellationToken);
+                var otp = await _context.UserOtpVerifications.FirstOrDefaultAsync(o => o.OtpId == otpId.Value, ct);
                 if (otp != null)
                 {
                     otp.IsVerified = true;

@@ -179,7 +179,31 @@ public class CreateUserRoleMappingRequest
     public long UserId { get; set; }
 
     [Range(1, long.MaxValue)]
-    public long RoleId { get; set; }
+    public long? RoleId { get; set; }
+
+    public List<long>? RoleIds { get; set; }
+}
+
+public class UpdateUserRoleMappingRequest
+{
+    public long TenantId { get; set; }
+
+    [Range(1, long.MaxValue)]
+    public long? RoleId { get; set; }
+
+    public List<long>? RoleIds { get; set; }
+
+    public bool IsActive { get; set; } = true;
+}
+
+public class SyncUserRolesRequest
+{
+    public long TenantId { get; set; }
+
+    [Range(1, long.MaxValue)]
+    public long UserId { get; set; }
+
+    public List<long> RoleIds { get; set; } = new();
 }
 
 public class DriverFilterDto : PaginationFilterDto

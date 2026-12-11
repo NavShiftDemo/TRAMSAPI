@@ -861,7 +861,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("updated_by");
 
-                    b.Property<long>("VehicleId")
+                    b.Property<long?>("VehicleId")
                         .HasColumnType("bigint")
                         .HasColumnName("vehicle_id");
 
@@ -2143,7 +2143,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
 
-                    b.Property<long>("VehicleId")
+                    b.Property<long?>("VehicleId")
                         .HasColumnType("bigint")
                         .HasColumnName("vehicle_id");
 

@@ -63,6 +63,7 @@ public class RateCardConfiguration : IEntityTypeConfiguration<RateCard>
         builder.HasOne(e => e.Vehicle)
                .WithMany(v => v.RateCards)
                .HasForeignKey(e => e.VehicleId)
+               .IsRequired(false)
                .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(e => e.ImplementAsset)
