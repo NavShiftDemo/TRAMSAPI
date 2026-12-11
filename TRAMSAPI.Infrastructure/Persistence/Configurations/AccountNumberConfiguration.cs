@@ -25,7 +25,7 @@ public class AccountNumberConfiguration : IEntityTypeConfiguration<AccountNumber
 
         builder.Property(e => e.AccountNo)
                .HasColumnName("account_no")
-               .HasMaxLength(50)
+               .HasMaxLength(256)
                .IsRequired();
 
         builder.Property(e => e.Nonencrypted)

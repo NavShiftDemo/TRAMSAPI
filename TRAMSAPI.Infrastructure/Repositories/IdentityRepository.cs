@@ -57,12 +57,16 @@ public class IdentityRepository : IIdentityRepository
             (!excludeTenantId.HasValue || t.TenantId != excludeTenantId.Value), ct);
     }
 
-    public async Task<TenantMaster> AddTenantAsync(TenantMaster tenant, CancellationToken ct = default)
-    {
-        await _context.TenantMasters.AddAsync(tenant, ct);
-        await _context.SaveChangesAsync(ct);
-        return tenant;
-    }
+    public Task<TenantMaster> AddTenantAsync(TenantMaster tenant, CancellationToken ct = default) =>
+        _context.ExecuteInTransactionAsync(async token =>
+        {
+            _context.ChangeTracker.Clear();
+            tenant.TenantId = 0;
+            tenant.TenantCode = await _context.GenerateNextTenantCodeAsync(token);
+            await _context.TenantMasters.AddAsync(tenant, token);
+            await _context.SaveChangesAsync(token);
+            return tenant;
+        }, ct);
 
     public async Task UpdateTenantAsync(TenantMaster tenant, CancellationToken ct = default)
     {

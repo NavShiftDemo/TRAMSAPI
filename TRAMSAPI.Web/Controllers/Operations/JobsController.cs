@@ -36,6 +36,23 @@ public class JobsController : ApiControllerBase
         return FromServiceResult(result);
     }
 
+    [HttpGet("vehicle-setup")]
+    public async Task<IActionResult> GetVehicleSetup(
+        [FromQuery] long vehicleId,
+        [FromQuery] long? implementAssetId,
+        [FromQuery] long? tenantId,
+        CancellationToken ct)
+    {
+        if (vehicleId <= 0)
+            return FailResponse(StatusCodes.Status400BadRequest, "VehicleId must be greater than zero.");
+
+        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+            return error!;
+
+        var result = await _service.GetVehicleSetupAsync(resolvedTenantId, vehicleId, implementAssetId, ct);
+        return FromServiceResult(result);
+    }
+
     [HttpGet("customers")]
     public async Task<IActionResult> GetCustomers([FromQuery] PaginationFilterDto filter, CancellationToken ct)
     {

@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
 
         // Infrastructure Services
+        services.AddSingleton<IAccountNumberProtector, AccountNumberProtector>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IOtpNotificationService, EmailNotificationService>();
         services.AddScoped<ITranslationService, TranslationService>();

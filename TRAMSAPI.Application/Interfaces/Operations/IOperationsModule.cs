@@ -33,7 +33,14 @@ public interface IOperationsRepository
     Task<JobPayment> AddJobPaymentAsync(JobPayment entity, CancellationToken ct = default);
     Task UpdateJobPaymentAsync(JobPayment entity, CancellationToken ct = default);
 
-    // Reference Checks
+    // Reference Checks & Setup Lookups
+    Task<Vehicle?> GetVehicleByIdAsync(long tenantId, long vehicleId, CancellationToken ct = default);
+    Task<ImplementAsset?> GetImplementAssetByIdAsync(long tenantId, long implementAssetId, CancellationToken ct = default);
+    Task<bool> IsImplementCompatibleWithVehicleAsync(long tenantId, long implementAssetId, long vehicleTypeId, CancellationToken ct = default);
+    Task<IReadOnlyList<JobImplementOptionDto>> GetCompatibleImplementsAsync(long tenantId, long vehicleTypeId, CancellationToken ct = default);
+    Task<IReadOnlyList<RateCard>> GetRateCardsForTargetAsync(long tenantId, long? vehicleId, long? implementAssetId, CancellationToken ct = default);
+    Task<decimal?> GetLastJobEndReadingAsync(long tenantId, long vehicleId, long? implementAssetId, CancellationToken ct = default);
+    Task UpdateVehicleKilometersIfHigherAsync(long tenantId, long vehicleId, decimal kilometers, CancellationToken ct = default);
     Task<bool> VehicleExistsAsync(long tenantId, long vehicleId, CancellationToken ct = default);
     Task<bool> ImplementAssetExistsAsync(long tenantId, long implementAssetId, CancellationToken ct = default);
     Task<bool> UserExistsAsync(long tenantId, long userId, CancellationToken ct = default);
@@ -53,6 +60,7 @@ public interface IJobService
 {
     Task<ServiceResult<PagedResultDto<JobDto>>> GetAllAsync(long tenantId, JobFilterDto filter, CancellationToken ct = default);
     Task<ServiceResult<JobDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default);
+    Task<ServiceResult<JobVehicleSetupDto>> GetVehicleSetupAsync(long tenantId, long vehicleId, long? implementAssetId = null, CancellationToken ct = default);
     Task<ServiceResult<PagedResultDto<CustomerDropdownDto>>> GetCustomersAsync(long tenantId, PaginationFilterDto filter, CancellationToken ct = default);
     Task<ServiceResult<JobDto>> CreateAsync(long tenantId, long actorUserId, CreateJobRequest request, CancellationToken ct = default);
     Task<ServiceResult<JobDto>> UpdateAsync(long tenantId, long id, long actorUserId, UpdateJobRequest request, CancellationToken ct = default);

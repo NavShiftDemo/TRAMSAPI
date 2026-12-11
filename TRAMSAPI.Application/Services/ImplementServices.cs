@@ -177,10 +177,6 @@ public class ImplementAssetService : BaseService, IImplementAssetService
         CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
-            var code = request.ImplementCode.Trim().ToUpperInvariant();
-            if (await _repo.AssetCodeExistsAsync(tenantId, code, ct: ct))
-                return ServiceResult<ImplementAssetDto>.Conflict($"Implement code '{code}' already exists.");
-
             if (request.ImplementMasterId.HasValue &&
                 await _repo.GetMasterByIdAsync(tenantId, request.ImplementMasterId.Value, ct) == null)
             {
@@ -191,7 +187,6 @@ public class ImplementAssetService : BaseService, IImplementAssetService
             {
                 TenantId = tenantId,
                 ImplementMasterId = request.ImplementMasterId,
-                ImplementCode = code,
                 Name = NormalizeOptional(request.Name),
                 OwnershipType = request.OwnershipType,
                 Status = request.Status,
@@ -217,10 +212,6 @@ public class ImplementAssetService : BaseService, IImplementAssetService
             if (entity == null)
                 return ServiceResult<ImplementAssetDto>.NotFound($"Implement asset {id} not found.");
 
-            var code = request.ImplementCode.Trim().ToUpperInvariant();
-            if (await _repo.AssetCodeExistsAsync(tenantId, code, excludeId: id, ct: ct))
-                return ServiceResult<ImplementAssetDto>.Conflict($"Implement code '{code}' already exists.");
-
             if (request.ImplementMasterId.HasValue &&
                 await _repo.GetMasterByIdAsync(tenantId, request.ImplementMasterId.Value, ct) == null)
             {
@@ -228,7 +219,6 @@ public class ImplementAssetService : BaseService, IImplementAssetService
             }
 
             entity.ImplementMasterId = request.ImplementMasterId;
-            entity.ImplementCode = code;
             entity.Name = NormalizeOptional(request.Name);
             entity.OwnershipType = request.OwnershipType;
             entity.Status = request.Status;

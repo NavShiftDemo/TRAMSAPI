@@ -44,12 +44,14 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
         CancellationToken cancellationToken = default) =>
         _context.ExecuteInTransactionAsync(async ct =>
         {
+            _context.ChangeTracker.Clear();
             tenant.TenantId = 0;
             owner.UserId = 0;
             userRoleMapping.UserRoleId = 0;
             otpVerification.OtpId = 0;
 
-            // 1. Create inactive Tenant to generate TenantId
+            // 1. Allocate sequential TenantCode atomically and create inactive Tenant to generate TenantId
+            tenant.TenantCode = await _context.GenerateNextTenantCodeAsync(ct);
             await _context.TenantMasters.AddAsync(tenant, ct);
             await _context.SaveChangesAsync(ct);
 
