@@ -16,7 +16,8 @@ public class ApplicationDbContext : DbContext
     {
         nameof(User.PasswordHash),
         nameof(User.ProfileImage),
-        nameof(UserOtpVerification.OtpHash)
+        nameof(UserOtpVerification.OtpHash),
+        nameof(AccountNumber.AccountNo)
     };
 
     private readonly ICurrentUser? _currentUser;
@@ -85,6 +86,9 @@ public class ApplicationDbContext : DbContext
 
         // Seed initial Tenant, Developer Role, Admin User and UserRoleMapping
         UserSeedData.Seed(modelBuilder);
+
+        // Seed hierarchical Menus, Actions, MenuActionMappings, and default Owner permissions
+        MenuSeedData.Seed(modelBuilder);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

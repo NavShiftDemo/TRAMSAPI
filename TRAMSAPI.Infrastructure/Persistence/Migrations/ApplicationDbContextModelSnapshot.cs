@@ -56,6 +56,10 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_delete");
 
+                    b.Property<long?>("MenuId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("menu_id");
+
                     b.Property<long?>("RoleId")
                         .HasColumnType("bigint")
                         .HasColumnName("role_id");
@@ -71,6 +75,8 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasKey("AccessPermissionId");
 
                     b.HasIndex("ActionId");
+
+                    b.HasIndex("MenuId");
 
                     b.HasIndex("RoleId");
 
@@ -2219,6 +2225,11 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("TRAMSAPI.Domain.Entities.MenuMaster", "Menu")
+                        .WithMany("AccessPermissionMappings")
+                        .HasForeignKey("MenuId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("TRAMSAPI.Domain.Entities.Role", "Role")
                         .WithMany("AccessPermissionMappings")
                         .HasForeignKey("RoleId")
@@ -2236,6 +2247,8 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Action");
+
+                    b.Navigation("Menu");
 
                     b.Navigation("Role");
 
@@ -2553,6 +2566,8 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TRAMSAPI.Domain.Entities.MenuMaster", b =>
                 {
+                    b.Navigation("AccessPermissionMappings");
+
                     b.Navigation("MenuActionMappings");
                 });
 

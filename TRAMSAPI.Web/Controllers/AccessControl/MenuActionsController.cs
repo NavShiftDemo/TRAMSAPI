@@ -35,6 +35,28 @@ public class MenuActionsController : ApiControllerBase
         return FromServiceResult(result);
     }
 
+    [HttpPost("sync")]
+    [Authorize(Roles = "Developer")]
+    public async Task<IActionResult> Sync([FromBody] SyncMenuActionsRequest request, CancellationToken ct)
+    {
+        if (!TryResolveUserId(out var actorUserId, out var error))
+            return error!;
+
+        var result = await _service.SyncAsync(actorUserId, request, ct);
+        return FromServiceResult(result);
+    }
+
+    [HttpPut("{id:long}")]
+    [Authorize(Roles = "Developer")]
+    public async Task<IActionResult> Update(long id, [FromBody] UpdateMenuActionRequest request, CancellationToken ct)
+    {
+        if (!TryResolveUserId(out var actorUserId, out var error))
+            return error!;
+
+        var result = await _service.UpdateAsync(id, actorUserId, request, ct);
+        return FromServiceResult(result);
+    }
+
     [HttpPatch("{id:long}/status")]
     [Authorize(Roles = "Developer")]
     public async Task<IActionResult> ToggleStatus(long id, [FromQuery] bool isActive, CancellationToken ct)

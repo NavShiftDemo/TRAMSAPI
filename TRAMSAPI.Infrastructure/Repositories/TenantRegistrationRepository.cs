@@ -86,6 +86,40 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
             await _context.UserRoleMappings.AddAsync(userRoleMapping, ct);
             await _context.UserOtpVerifications.AddAsync(otpVerification, ct);
 
+            // 4. Grant default non-system menu permissions for the tenant's Owner role
+            var assignableMenuActions = await _context.MenuActionMappings
+                .AsNoTracking()
+                .Include(mam => mam.Menu)
+                .Include(mam => mam.Action)
+                .Where(mam => mam.IsActive &&
+                              mam.Menu != null &&
+                              mam.Menu.IsActive &&
+                              !mam.Menu.IsSystemMenu &&
+                              mam.Action != null &&
+                              mam.Action.IsActive)
+                .ToListAsync(ct);
+
+            var now = DateTime.UtcNow;
+            foreach (var mam in assignableMenuActions)
+            {
+                if (string.Equals(mam.Menu!.MenuKey, "organizations", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(mam.Action!.ActionName, "View", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(mam.Action!.ActionName, "Edit", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                await _context.AccessPermissionMappings.AddAsync(new AccessPermissionMapping
+                {
+                    TenantId = tenant.TenantId,
+                    RoleId = ownerRole.RoleId,
+                    MenuId = mam.MenuId,
+                    ActionId = mam.ActionId,
+                    IsActive = true,
+                    CreatedAt = now
+                }, ct);
+            }
+
             await _context.SaveChangesAsync(ct);
         }, cancellationToken);
 

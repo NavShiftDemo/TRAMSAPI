@@ -88,7 +88,7 @@ public class AuthService : BaseService, IAuthService
                 .ToList();
 
             var (token, expiresAt) = _jwtTokenGenerator.GenerateToken(user, roleNames);
-            var allowedMenus = await GetOrCacheAllowedMenusAsync(user.TenantId, user.UserId, roleIds, roleNames, cancellationToken);
+            var allowedMenus = await GetOrCacheAllowedMenusAsync(user.TenantId, user.UserId, roleIds, roleNames, user.IsSystemUser, cancellationToken);
 
             _memoryCache.Remove(CacheKeys.ActiveUserStatus(user.UserId));
             await RecordHistoryAsync(user.TenantId, user.UserId, EventType.LOGIN, ipAddress, deviceInfo, cancellationToken);
@@ -160,7 +160,7 @@ public class AuthService : BaseService, IAuthService
 
             var roleNames = activeMappings.Select(m => m.Role!.RoleName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var roleIds = activeMappings.Select(m => m.RoleId).Distinct().ToList();
-            var allowedMenus = await GetOrCacheAllowedMenusAsync(user.TenantId, user.UserId, roleIds, roleNames, cancellationToken);
+            var allowedMenus = await GetOrCacheAllowedMenusAsync(user.TenantId, user.UserId, roleIds, roleNames, user.IsSystemUser, cancellationToken);
 
             return ServiceResult<CurrentUserProfileDto>.Ok(new CurrentUserProfileDto
             {
@@ -380,6 +380,7 @@ public class AuthService : BaseService, IAuthService
         long userId,
         IReadOnlyList<long> roleIds,
         IReadOnlyList<string> roleNames,
+        bool isSystemUser,
         CancellationToken cancellationToken)
     {
         var cacheKey = CacheKeys.UserAllowedMenus(tenantId, userId);
@@ -388,7 +389,7 @@ public class AuthService : BaseService, IAuthService
             return cached;
         }
 
-        var menus = await _authRepository.GetAllowedMenusAsync(userId, tenantId, roleIds, roleNames, cancellationToken);
+        var menus = await _authRepository.GetAllowedMenusAsync(userId, tenantId, roleIds, roleNames, isSystemUser, cancellationToken);
         _memoryCache.Set(cacheKey, menus, TimeSpan.FromMinutes(5));
         return menus;
     }
