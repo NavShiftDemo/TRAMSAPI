@@ -20,8 +20,7 @@ public class RateCardConfiguration : IEntityTypeConfiguration<RateCard>
                .IsRequired();
 
         builder.Property(e => e.VehicleId)
-               .HasColumnName("vehicle_id")
-               .IsRequired();
+               .HasColumnName("vehicle_id");
 
         builder.Property(e => e.ImplementAssetId)
                .HasColumnName("implement_asset_id");

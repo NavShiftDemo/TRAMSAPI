@@ -36,18 +36,22 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
             cancellationToken);
     }
 
-    public async Task RegisterAsync(
+    public Task RegisterAsync(
         TenantMaster tenant,
         User owner,
         UserRoleMapping userRoleMapping,
         UserOtpVerification otpVerification,
-        CancellationToken cancellationToken = default)
-    {
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-
-        try
+        CancellationToken cancellationToken = default) =>
+        _context.ExecuteInTransactionAsync(async () =>
         {
-            // 1. Create inactive Tenant to generate TenantId
+            _context.ChangeTracker.Clear();
+            tenant.TenantId = 0;
+            owner.UserId = 0;
+            userRoleMapping.UserRoleId = 0;
+            otpVerification.OtpId = 0;
+
+            // 1. Allocate sequential TenantCode atomically and create inactive Tenant to generate TenantId
+            tenant.TenantCode = await _context.GenerateNextTenantCodeAsync(cancellationToken);
             await _context.TenantMasters.AddAsync(tenant, cancellationToken);
             await _context.SaveChangesAsync(cancellationToken);
 
@@ -84,14 +88,7 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
             await _context.UserOtpVerifications.AddAsync(otpVerification, cancellationToken);
 
             await _context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            throw;
-        }
-    }
+        }, cancellationToken);
 
     public async Task<User?> GetOwnerByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
@@ -134,15 +131,12 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task ActivateTenantAndOwnerAsync(
+    public Task ActivateTenantAndOwnerAsync(
         long tenantId,
         long userId,
         long? otpId,
-        CancellationToken cancellationToken = default)
-    {
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-
-        try
+        CancellationToken cancellationToken = default) =>
+        _context.ExecuteInTransactionAsync(async () =>
         {
             var tenant = await _context.TenantMasters.FirstOrDefaultAsync(t => t.TenantId == tenantId, cancellationToken);
             if (tenant != null)
@@ -172,12 +166,5 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
             }
 
             await _context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            throw;
-        }
-    }
+        }, cancellationToken);
 }

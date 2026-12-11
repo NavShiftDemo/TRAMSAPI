@@ -14,10 +14,11 @@ public class RateCardDto
 {
     public long RateCardId { get; set; }
     public long TenantId { get; set; }
-    public long VehicleId { get; set; }
+    public long? VehicleId { get; set; }
     public string? VehicleNumber { get; set; }
     public long? ImplementAssetId { get; set; }
     public string? ImplementCode { get; set; }
+    public string? ImplementName { get; set; }
     public UnitsType CalculationType_1 { get; set; }
     public string CalculationType1Label => CalculationType_1.ToString();
     public UnitsType? CalculationType_2 { get; set; }
@@ -34,8 +35,9 @@ public class CreateRateCardRequest
     public long TenantId { get; set; }
 
     [Range(1, long.MaxValue)]
-    public long VehicleId { get; set; }
+    public long? VehicleId { get; set; }
 
+    [Range(1, long.MaxValue)]
     public long? ImplementAssetId { get; set; }
     public UnitsType CalculationType_1 { get; set; } = UnitsType.Hours;
     public UnitsType? CalculationType_2 { get; set; }
@@ -53,8 +55,9 @@ public class CreateRateCardRequest
 public class UpdateRateCardRequest
 {
     [Range(1, long.MaxValue)]
-    public long VehicleId { get; set; }
+    public long? VehicleId { get; set; }
 
+    [Range(1, long.MaxValue)]
     public long? ImplementAssetId { get; set; }
     public UnitsType CalculationType_1 { get; set; } = UnitsType.Hours;
     public UnitsType? CalculationType_2 { get; set; }
@@ -84,18 +87,49 @@ public class JobDto
     public long TenantId { get; set; }
     public long VehicleId { get; set; }
     public string? VehicleNumber { get; set; }
+    public long? ImplementAssetId { get; set; }
+    public string? ImplementCode { get; set; }
+    public string? ImplementName { get; set; }
+    public long? RateCardId { get; set; }
+    public decimal? RateCardAmount { get; set; }
+    public UnitsType? UnitType { get; set; }
+    public string? UnitTypeLabel => UnitType?.ToString();
     public long DriverId { get; set; }
     public string? DriverName { get; set; }
     public long CustomerId { get; set; }
     public string? CustomerName { get; set; }
-    public int From { get; set; }
-    public int? To { get; set; }
+    public decimal From { get; set; }
+    public decimal? To { get; set; }
     public int? AdditionalDetails { get; set; }
     public decimal TotalAmount { get; set; }
     public decimal WaitingTotalAmount { get; set; }
     public string JobKey { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+}
+
+public class JobImplementOptionDto
+{
+    public long ImplementAssetId { get; set; }
+    public string ImplementCode { get; set; } = string.Empty;
+    public string? Name { get; set; }
+    public long? ImplementMasterId { get; set; }
+    public string? ImplementationName { get; set; }
+    public Status Status { get; set; }
+    public string StatusLabel => Status.ToString();
+}
+
+public class JobVehicleSetupDto
+{
+    public long VehicleId { get; set; }
+    public string VehicleNumber { get; set; } = string.Empty;
+    public long VehicleTypeId { get; set; }
+    public bool IsImplement { get; set; }
+    public decimal? CurrentKilometers { get; set; }
+    public decimal? LastEndReading { get; set; }
+    public long? SelectedImplementAssetId { get; set; }
+    public IReadOnlyList<JobImplementOptionDto> Implements { get; set; } = Array.Empty<JobImplementOptionDto>();
+    public IReadOnlyList<RateCardDto> RateCards { get; set; } = Array.Empty<RateCardDto>();
 }
 
 public class CustomerDropdownDto
@@ -114,24 +148,29 @@ public class CreateJobRequest
     public long VehicleId { get; set; }
 
     [Range(1, long.MaxValue)]
+    public long? ImplementAssetId { get; set; }
+
+    [Range(1, long.MaxValue)]
+    public long? RateCardId { get; set; }
+
+    public UnitsType? UnitType { get; set; }
+
+    [Range(1, long.MaxValue)]
     public long DriverId { get; set; }
 
     [Range(1, long.MaxValue)]
     public long CustomerId { get; set; }
 
-    [Range(0, int.MaxValue)]
-    public int From { get; set; }
+    [Range(typeof(decimal), "0", "999999999999.99")]
+    public decimal From { get; set; }
 
-    [Range(0, int.MaxValue)]
-    public int? To { get; set; }
+    [Range(typeof(decimal), "0", "999999999999.99")]
+    public decimal? To { get; set; }
 
     public int? AdditionalDetails { get; set; }
 
     [Range(typeof(decimal), "0", "999999999999.99")]
     public decimal TotalAmount { get; set; }
-
-    [MaxLength(100)]
-    public string? JobKey { get; set; }
 }
 
 public class UpdateJobRequest
@@ -140,16 +179,24 @@ public class UpdateJobRequest
     public long VehicleId { get; set; }
 
     [Range(1, long.MaxValue)]
+    public long? ImplementAssetId { get; set; }
+
+    [Range(1, long.MaxValue)]
+    public long? RateCardId { get; set; }
+
+    public UnitsType? UnitType { get; set; }
+
+    [Range(1, long.MaxValue)]
     public long DriverId { get; set; }
 
     [Range(1, long.MaxValue)]
     public long CustomerId { get; set; }
 
-    [Range(0, int.MaxValue)]
-    public int From { get; set; }
+    [Range(typeof(decimal), "0", "999999999999.99")]
+    public decimal From { get; set; }
 
-    [Range(0, int.MaxValue)]
-    public int? To { get; set; }
+    [Range(typeof(decimal), "0", "999999999999.99")]
+    public decimal? To { get; set; }
 
     public int? AdditionalDetails { get; set; }
 

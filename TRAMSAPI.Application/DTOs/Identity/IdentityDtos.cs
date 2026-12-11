@@ -21,9 +21,6 @@ public class CreateTenantRequest
     [Required, MaxLength(150)]
     public string BusinessName { get; set; } = string.Empty;
 
-    [MaxLength(50)]
-    public string? TenantCode { get; set; }
-
     [EmailAddress, MaxLength(150)]
     public string? CompanyEmail { get; set; }
 

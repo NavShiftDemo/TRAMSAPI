@@ -23,6 +23,16 @@ public class JobConfiguration : IEntityTypeConfiguration<Job>
                .HasColumnName("vehicle_id")
                .IsRequired();
 
+        builder.Property(e => e.ImplementAssetId)
+               .HasColumnName("implement_asset_id");
+
+        builder.Property(e => e.RateCardId)
+               .HasColumnName("rate_card_id");
+
+        builder.Property(e => e.UnitType)
+               .HasColumnName("unit_type")
+               .HasConversion<int>();
+
         builder.Property(e => e.DriverId)
                .HasColumnName("driver_id")
                .IsRequired();
@@ -33,10 +43,12 @@ public class JobConfiguration : IEntityTypeConfiguration<Job>
 
         builder.Property(e => e.From)
                .HasColumnName("from")
+               .HasColumnType("numeric(18,2)")
                .IsRequired();
 
         builder.Property(e => e.To)
-               .HasColumnName("to");
+               .HasColumnName("to")
+               .HasColumnType("numeric(18,2)");
 
         builder.Property(e => e.AdditionalDetails)
                .HasColumnName("additional_details");
@@ -67,6 +79,16 @@ public class JobConfiguration : IEntityTypeConfiguration<Job>
         builder.HasOne(e => e.Vehicle)
                .WithMany(v => v.Jobs)
                .HasForeignKey(e => e.VehicleId)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.ImplementAsset)
+               .WithMany()
+               .HasForeignKey(e => e.ImplementAssetId)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.RateCard)
+               .WithMany()
+               .HasForeignKey(e => e.RateCardId)
                .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(e => e.Driver)

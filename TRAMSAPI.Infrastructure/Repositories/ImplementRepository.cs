@@ -148,12 +148,16 @@ public class ImplementRepository : IImplementRepository
             .Where(m => m.TenantId == tenantId || m.TenantId == 0)
             .ToDictionaryAsync(m => m.ImplementationMasterId, m => m.ImplementationName, ct);
 
-    public async Task<ImplementAsset> AddAssetAsync(ImplementAsset entity, CancellationToken ct = default)
-    {
-        await _context.ImplementAssets.AddAsync(entity, ct);
-        await _context.SaveChangesAsync(ct);
-        return entity;
-    }
+    public Task<ImplementAsset> AddAssetAsync(ImplementAsset entity, CancellationToken ct = default) =>
+        _context.ExecuteInTransactionAsync(async () =>
+        {
+            _context.ChangeTracker.Clear();
+            entity.ImplementAssetId = 0;
+            entity.ImplementCode = await _context.GenerateNextImplementCodeAsync(entity.TenantId, ct);
+            await _context.ImplementAssets.AddAsync(entity, ct);
+            await _context.SaveChangesAsync(ct);
+            return entity;
+        }, ct);
 
     public async Task UpdateAssetAsync(ImplementAsset entity, CancellationToken ct = default)
     {

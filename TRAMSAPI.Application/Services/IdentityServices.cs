@@ -44,17 +44,9 @@ public class TenantService : BaseService, ITenantService
     public Task<ServiceResult<TenantDto>> CreateAsync(CreateTenantRequest request, long actorUserId, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
-            var code = string.IsNullOrWhiteSpace(request.TenantCode)
-                ? Guid.NewGuid().ToString("N")[..12].ToUpperInvariant()
-                : request.TenantCode.Trim().ToUpperInvariant();
-
-            if (await _repo.TenantCodeExistsAsync(code, ct: ct))
-                return ServiceResult<TenantDto>.Conflict($"Tenant code '{code}' already exists.");
-
             var entity = new TenantMaster
             {
                 BusinessName = request.BusinessName.Trim(),
-                TenantCode = code,
                 CompanyEmail = NormalizeOptional(request.CompanyEmail)?.ToLowerInvariant(),
                 CompanyPhoneNo = NormalizeOptional(request.CompanyPhoneNo),
                 IsActive = request.IsActive,

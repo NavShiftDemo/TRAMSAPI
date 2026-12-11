@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -306,6 +307,108 @@ public class ApplicationDbContext : DbContext
         }
 
         return AuditActionType.UPDATE;
+    }
+
+    internal Task ExecuteInTransactionAsync(Func<Task> operation, CancellationToken ct = default) =>
+        ExecuteInTransactionAsync(async () =>
+        {
+            await operation();
+            return true;
+        }, ct);
+
+    internal async Task<T> ExecuteInTransactionAsync<T>(Func<Task<T>> operation, CancellationToken ct = default)
+    {
+        var strategy = Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await Database.BeginTransactionAsync(ct);
+            try
+            {
+                var result = await operation();
+                await transaction.CommitAsync(ct);
+                return result;
+            }
+            catch
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                throw;
+            }
+        });
+    }
+
+    internal Task<string> GenerateNextTenantCodeAsync(CancellationToken ct = default) =>
+        GenerateNextCodeAsync(
+            scope: 1,
+            tenantId: 0,
+            prefix: "TNT-",
+            () => TenantMasters
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(t => t.TenantCode.ToUpper().StartsWith("TNT-"))
+                .Select(t => t.TenantCode),
+            ct);
+
+    internal Task<string> GenerateNextJobKeyAsync(long tenantId, CancellationToken ct = default) =>
+        GenerateNextCodeAsync(
+            scope: 2,
+            tenantId,
+            prefix: "JOB-",
+            () => Jobs
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(j => j.TenantId == tenantId && j.JobKey.ToUpper().StartsWith("JOB-"))
+                .Select(j => j.JobKey),
+            ct);
+
+    internal Task<string> GenerateNextImplementCodeAsync(long tenantId, CancellationToken ct = default) =>
+        GenerateNextCodeAsync(
+            scope: 3,
+            tenantId,
+            prefix: "IMP-",
+            () => ImplementAssets
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(a => a.TenantId == tenantId && a.ImplementCode.ToUpper().StartsWith("IMP-"))
+                .Select(a => a.ImplementCode),
+            ct);
+
+    private async Task<string> GenerateNextCodeAsync(
+        int scope,
+        long tenantId,
+        string prefix,
+        Func<IQueryable<string>> queryFactory,
+        CancellationToken ct)
+    {
+        // Transaction-level advisory lock serializes code allocation per entity scope and tenantId without DB table changes.
+        var lockKey = unchecked(((long)scope << 48) | (tenantId & 0x0000_FFFF_FFFF_FFFFL));
+        await Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({lockKey});", ct);
+
+        var existingCodes = await queryFactory().ToListAsync(ct);
+        return FormatNextSequentialCode(existingCodes, prefix);
+    }
+
+    private static string FormatNextSequentialCode(IEnumerable<string> existingCodes, string prefix)
+    {
+        long max = 0;
+        var prefixLength = prefix.Length;
+
+        foreach (var code in existingCodes)
+        {
+            if (string.IsNullOrEmpty(code) ||
+                !code.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            // NumberStyles.None matches ASCII digits only so legacy timestamp or GUID values are skipped.
+            if (long.TryParse(code.AsSpan(prefixLength), NumberStyles.None, CultureInfo.InvariantCulture, out var sequence) &&
+                sequence > max)
+            {
+                max = sequence;
+            }
+        }
+
+        return $"{prefix}{(max + 1).ToString("D4", CultureInfo.InvariantCulture)}";
     }
 
     private sealed class PendingAuditEntry

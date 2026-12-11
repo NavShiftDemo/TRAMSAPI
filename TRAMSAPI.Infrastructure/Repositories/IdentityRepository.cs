@@ -57,12 +57,16 @@ public class IdentityRepository : IIdentityRepository
             (!excludeTenantId.HasValue || t.TenantId != excludeTenantId.Value), ct);
     }
 
-    public async Task<TenantMaster> AddTenantAsync(TenantMaster tenant, CancellationToken ct = default)
-    {
-        await _context.TenantMasters.AddAsync(tenant, ct);
-        await _context.SaveChangesAsync(ct);
-        return tenant;
-    }
+    public Task<TenantMaster> AddTenantAsync(TenantMaster tenant, CancellationToken ct = default) =>
+        _context.ExecuteInTransactionAsync(async () =>
+        {
+            _context.ChangeTracker.Clear();
+            tenant.TenantId = 0;
+            tenant.TenantCode = await _context.GenerateNextTenantCodeAsync(ct);
+            await _context.TenantMasters.AddAsync(tenant, ct);
+            await _context.SaveChangesAsync(ct);
+            return tenant;
+        }, ct);
 
     public async Task UpdateTenantAsync(TenantMaster tenant, CancellationToken ct = default)
     {
@@ -122,16 +126,14 @@ public class IdentityRepository : IIdentityRepository
             (!excludeUserId.HasValue || u.UserId != excludeUserId.Value), ct);
     }
 
-    public async Task<User> AddUserAsync(
+    public Task<User> AddUserAsync(
         User user,
         IReadOnlyList<long>? roleIds,
         long createdBy,
         bool includeSystemRoles = false,
         bool includeDeveloperRole = false,
-        CancellationToken ct = default)
-    {
-        await using var tx = await _context.Database.BeginTransactionAsync(ct);
-        try
+        CancellationToken ct = default) =>
+        _context.ExecuteInTransactionAsync(async () =>
         {
             await _context.Users.AddAsync(user, ct);
             await _context.SaveChangesAsync(ct);
@@ -160,26 +162,17 @@ public class IdentityRepository : IIdentityRepository
                 await _context.SaveChangesAsync(ct);
             }
 
-            await tx.CommitAsync(ct);
             return (await GetUserByIdAsync(user.TenantId, user.UserId, ct))!;
-        }
-        catch
-        {
-            await tx.RollbackAsync(ct);
-            throw;
-        }
-    }
+        }, ct);
 
-    public async Task UpdateUserAsync(
+    public Task UpdateUserAsync(
         User user,
         IReadOnlyList<long>? roleIds,
         long updatedBy,
         bool includeSystemRoles = false,
         bool includeDeveloperRole = false,
-        CancellationToken ct = default)
-    {
-        await using var tx = await _context.Database.BeginTransactionAsync(ct);
-        try
+        CancellationToken ct = default) =>
+        _context.ExecuteInTransactionAsync(async () =>
         {
             _context.Users.Update(user);
 
@@ -228,14 +221,7 @@ public class IdentityRepository : IIdentityRepository
             }
 
             await _context.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
-        }
-        catch
-        {
-            await tx.RollbackAsync(ct);
-            throw;
-        }
-    }
+        }, ct);
 
     public async Task DeleteUserAsync(User user, CancellationToken ct = default)
     {

@@ -64,7 +64,6 @@ public class TenantRegistrationService : BaseService, ITenantRegistrationService
             var tenant = new TenantMaster
             {
                 BusinessName = request.BusinessName.Trim(),
-                TenantCode = Guid.NewGuid().ToString("N")[..12].ToUpperInvariant(),
                 CompanyEmail = companyEmail,
                 CompanyPhoneNo = request.CompanyPhoneNo.Trim(),
                 IsActive = false,

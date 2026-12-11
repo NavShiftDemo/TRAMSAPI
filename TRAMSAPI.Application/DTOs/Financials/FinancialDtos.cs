@@ -26,7 +26,7 @@ public class CreateAccountNumberRequest
     [Range(1, long.MaxValue)]
     public long UserId { get; set; }
 
-    [Required, MaxLength(50)]
+    [Required, MaxLength(256)]
     public string AccountNo { get; set; } = string.Empty;
 
     public int Nonencrypted { get; set; }
@@ -46,7 +46,7 @@ public class CreateAccountNumberRequest
 
 public class UpdateAccountNumberRequest
 {
-    [Required, MaxLength(50)]
+    [Required, MaxLength(256)]
     public string AccountNo { get; set; } = string.Empty;
 
     public int Nonencrypted { get; set; }
