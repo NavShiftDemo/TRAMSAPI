@@ -39,7 +39,7 @@ internal static class ExecutionStrategyExtensions
             }
             catch
             {
-                await tx.RollbackAsync(ct);
+                await tx.RollbackAsync(CancellationToken.None);
                 throw;
             }
         });

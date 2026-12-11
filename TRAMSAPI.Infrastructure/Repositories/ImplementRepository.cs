@@ -151,7 +151,6 @@ public class ImplementRepository : IImplementRepository
     public Task<ImplementAsset> AddAssetAsync(ImplementAsset entity, CancellationToken ct = default) =>
         _context.ExecuteInTransactionAsync(async token =>
         {
-            _context.ChangeTracker.Clear();
             entity.ImplementAssetId = 0;
             entity.ImplementCode = await _context.GenerateNextImplementCodeAsync(entity.TenantId, token);
             await _context.ImplementAssets.AddAsync(entity, token);

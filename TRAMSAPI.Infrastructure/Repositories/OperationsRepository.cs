@@ -147,7 +147,6 @@ public class OperationsRepository : IOperationsRepository
     {
         await _context.ExecuteInTransactionAsync(async token =>
         {
-            _context.ChangeTracker.Clear();
             entity.JobId = 0;
             entity.JobKey = await _context.GenerateNextJobKeyAsync(entity.TenantId, token);
             await _context.Jobs.AddAsync(entity, token);

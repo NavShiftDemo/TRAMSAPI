@@ -37,7 +37,14 @@ internal static class RateCardTargetValidation
         if (!vehicleId.HasValue && !implementAssetId.HasValue)
         {
             yield return new ValidationResult(
-                "Either VehicleId or ImplementAssetId must be provided.",
+                "Select either a Vehicle or an Implement Asset.",
+                new[] { nameof(CreateRateCardRequest.VehicleId), nameof(CreateRateCardRequest.ImplementAssetId) });
+        }
+
+        if (vehicleId.HasValue && implementAssetId.HasValue)
+        {
+            yield return new ValidationResult(
+                "A Rate Card applies either to a Vehicle or to an Implement Asset, not both.",
                 new[] { nameof(CreateRateCardRequest.VehicleId), nameof(CreateRateCardRequest.ImplementAssetId) });
         }
 
@@ -62,7 +69,7 @@ public class CreateRateCardRequest : IValidatableObject
     public long TenantId { get; set; }
 
     [Range(1, long.MaxValue)]
-    public long VehicleId { get; set; }
+    public long? VehicleId { get; set; }
 
     [Range(1, long.MaxValue)]
     public long? ImplementAssetId { get; set; }
@@ -85,7 +92,7 @@ public class CreateRateCardRequest : IValidatableObject
 public class UpdateRateCardRequest : IValidatableObject
 {
     [Range(1, long.MaxValue)]
-    public long VehicleId { get; set; }
+    public long? VehicleId { get; set; }
 
     [Range(1, long.MaxValue)]
     public long? ImplementAssetId { get; set; }

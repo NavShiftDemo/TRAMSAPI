@@ -44,7 +44,6 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
         CancellationToken cancellationToken = default) =>
         _context.ExecuteInTransactionAsync(async ct =>
         {
-            _context.ChangeTracker.Clear();
             tenant.TenantId = 0;
             owner.UserId = 0;
             userRoleMapping.UserRoleId = 0;

@@ -60,7 +60,6 @@ public class IdentityRepository : IIdentityRepository
     public Task<TenantMaster> AddTenantAsync(TenantMaster tenant, CancellationToken ct = default) =>
         _context.ExecuteInTransactionAsync(async token =>
         {
-            _context.ChangeTracker.Clear();
             tenant.TenantId = 0;
             tenant.TenantCode = await _context.GenerateNextTenantCodeAsync(token);
             await _context.TenantMasters.AddAsync(tenant, token);
