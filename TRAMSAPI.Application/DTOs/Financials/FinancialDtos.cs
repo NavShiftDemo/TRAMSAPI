@@ -26,7 +26,11 @@ public class CreateAccountNumberRequest
     [Range(1, long.MaxValue)]
     public long UserId { get; set; }
 
+<<<<<<< HEAD
     [Required, RegularExpression(@"^\d{6,20}$", ErrorMessage = "Enter a valid account number (6-20 digits).")]
+=======
+    [Required, MaxLength(256)]
+>>>>>>> 3f9aea11707bbd9e7c5e3eb23c09ffac3c7a49ff
     public string AccountNo { get; set; } = string.Empty;
 
     public int? Nonencrypted { get; set; }
@@ -46,8 +50,13 @@ public class CreateAccountNumberRequest
 
 public class UpdateAccountNumberRequest
 {
+<<<<<<< HEAD
     [RegularExpression(@"^\d{6,20}$", ErrorMessage = "Enter a valid account number (6-20 digits).")]
     public string? AccountNo { get; set; }
+=======
+    [Required, MaxLength(256)]
+    public string AccountNo { get; set; } = string.Empty;
+>>>>>>> 3f9aea11707bbd9e7c5e3eb23c09ffac3c7a49ff
 
     public int? Nonencrypted { get; set; }
 

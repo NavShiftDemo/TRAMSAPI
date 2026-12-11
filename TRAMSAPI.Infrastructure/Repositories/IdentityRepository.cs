@@ -57,12 +57,16 @@ public class IdentityRepository : IIdentityRepository
             (!excludeTenantId.HasValue || t.TenantId != excludeTenantId.Value), ct);
     }
 
-    public async Task<TenantMaster> AddTenantAsync(TenantMaster tenant, CancellationToken ct = default)
-    {
-        await _context.TenantMasters.AddAsync(tenant, ct);
-        await _context.SaveChangesAsync(ct);
-        return tenant;
-    }
+    public Task<TenantMaster> AddTenantAsync(TenantMaster tenant, CancellationToken ct = default) =>
+        _context.ExecuteInTransactionAsync(async () =>
+        {
+            _context.ChangeTracker.Clear();
+            tenant.TenantId = 0;
+            tenant.TenantCode = await _context.GenerateNextTenantCodeAsync(ct);
+            await _context.TenantMasters.AddAsync(tenant, ct);
+            await _context.SaveChangesAsync(ct);
+            return tenant;
+        }, ct);
 
     public async Task UpdateTenantAsync(TenantMaster tenant, CancellationToken ct = default)
     {
@@ -122,95 +126,14 @@ public class IdentityRepository : IIdentityRepository
             (!excludeUserId.HasValue || u.UserId != excludeUserId.Value), ct);
     }
 
-    private static bool IsRestrictedRole(Role role, bool includeSystemRoles, bool includeDeveloperRole) =>
-        (role.IsSystemRole && !includeSystemRoles) ||
-        (string.Equals(role.RoleName, "Developer", StringComparison.OrdinalIgnoreCase) && !includeDeveloperRole);
-
-    private async Task<List<UserRoleMapping>> SyncUserRolesCoreAsync(
-        long tenantId,
-        long userId,
-        IReadOnlyList<long> desiredRoleIds,
-        long actorUserId,
-        bool includeSystemRoles,
-        bool includeDeveloperRole,
-        bool syncExisting,
-        CancellationToken ct)
-    {
-        var existing = await _context.UserRoleMappings
-            .Include(m => m.Role)
-            .Where(m => m.TenantId == tenantId && m.UserId == userId)
-            .ToListAsync(ct);
-
-        var desired = desiredRoleIds.Where(id => id > 0).Distinct().ToHashSet();
-
-        if (syncExisting)
-        {
-            foreach (var mapping in existing)
-            {
-                if (mapping.Role != null && IsRestrictedRole(mapping.Role, includeSystemRoles, includeDeveloperRole))
-                    continue;
-
-                if (!desired.Contains(mapping.RoleId))
-                {
-                    mapping.IsDelete = true;
-                    mapping.IsActive = false;
-                }
-                else
-                {
-                    mapping.IsActive = true;
-                }
-            }
-        }
-
-        var existingIds = existing.Select(m => m.RoleId).ToHashSet();
-        var toAddIds = desired.Where(id => !existingIds.Contains(id)).ToList();
-        var addedMappings = new List<UserRoleMapping>();
-
-        if (toAddIds.Count > 0)
-        {
-            var validIds = await ApplyRoleVisibilityFilter(
-                    _context.Roles.Where(r =>
-                        r.IsActive &&
-                        toAddIds.Contains(r.RoleId) &&
-                        (r.TenantId == tenantId || r.TenantId == 0)),
-                    includeSystemRoles,
-                    includeDeveloperRole)
-                .Select(r => r.RoleId)
-                .ToListAsync(ct);
-
-            var now = DateTime.UtcNow;
-            foreach (var rid in validIds.Distinct())
-            {
-                var mapping = new UserRoleMapping
-                {
-                    TenantId = tenantId,
-                    UserId = userId,
-                    RoleId = rid,
-                    IsActive = true,
-                    CreatedAt = now,
-                    CreatedBy = actorUserId
-                };
-                addedMappings.Add(mapping);
-            }
-
-            if (addedMappings.Count > 0)
-            {
-                await _context.UserRoleMappings.AddRangeAsync(addedMappings, ct);
-            }
-        }
-
-        return addedMappings;
-    }
-
-    public async Task<User> AddUserAsync(
+    public Task<User> AddUserAsync(
         User user,
         IReadOnlyList<long>? roleIds,
         long createdBy,
         bool includeSystemRoles = false,
         bool includeDeveloperRole = false,
-        CancellationToken ct = default)
-    {
-        await _context.ExecuteInTransactionAsync(async token =>
+        CancellationToken ct = default) =>
+        _context.ExecuteInTransactionAsync(async () =>
         {
             user.UserId = 0;
             user.UserRoleMappings = new List<UserRoleMapping>();
@@ -233,8 +156,8 @@ public class IdentityRepository : IIdentityRepository
             }
         }, ct);
 
-        return (await GetUserByIdAsync(user.TenantId, user.UserId, ct))!;
-    }
+            return (await GetUserByIdAsync(user.TenantId, user.UserId, ct))!;
+        }, ct);
 
     public Task UpdateUserAsync(
         User user,
@@ -243,7 +166,7 @@ public class IdentityRepository : IIdentityRepository
         bool includeSystemRoles = false,
         bool includeDeveloperRole = false,
         CancellationToken ct = default) =>
-        _context.ExecuteInTransactionAsync(async token =>
+        _context.ExecuteInTransactionAsync(async () =>
         {
             if (_context.Entry(user).State == EntityState.Detached)
             {
@@ -265,7 +188,7 @@ public class IdentityRepository : IIdentityRepository
                     token);
             }
 
-            await _context.SaveChangesAsync(token);
+            await _context.SaveChangesAsync(ct);
         }, ct);
 
     public async Task DeleteUserAsync(User user, CancellationToken ct = default)

@@ -92,8 +92,13 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("AccountNo")
                         .IsRequired()
+<<<<<<< HEAD
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
+=======
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+>>>>>>> 3f9aea11707bbd9e7c5e3eb23c09ffac3c7a49ff
                         .HasColumnName("account_no");
 
                     b.Property<string>("BankName")
@@ -813,9 +818,13 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("driver_id");
 
-                    b.Property<int>("From")
-                        .HasColumnType("integer")
+                    b.Property<decimal>("From")
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("from");
+
+                    b.Property<long?>("ImplementAssetId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("implement_asset_id");
 
                     b.Property<bool>("IsDelete")
                         .ValueGeneratedOnAdd()
@@ -829,17 +838,25 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("job_key");
 
+                    b.Property<long?>("RateCardId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rate_card_id");
+
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
 
-                    b.Property<int?>("To")
-                        .HasColumnType("integer")
+                    b.Property<decimal?>("To")
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("to");
 
                     b.Property<decimal>("TotalAmount")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("total_amount");
+
+                    b.Property<int?>("UnitType")
+                        .HasColumnType("integer")
+                        .HasColumnName("unit_type");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -856,6 +873,10 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasKey("JobId");
 
                     b.HasIndex("DriverId");
+
+                    b.HasIndex("ImplementAssetId");
+
+                    b.HasIndex("RateCardId");
 
                     b.HasIndex("VehicleId");
 
@@ -2313,6 +2334,16 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("TRAMSAPI.Domain.Entities.ImplementAsset", "ImplementAsset")
+                        .WithMany()
+                        .HasForeignKey("ImplementAssetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TRAMSAPI.Domain.Entities.RateCard", "RateCard")
+                        .WithMany()
+                        .HasForeignKey("RateCardId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TRAMSAPI.Domain.Entities.Vehicle", "Vehicle")
                         .WithMany("Jobs")
                         .HasForeignKey("VehicleId")
@@ -2320,6 +2351,10 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Driver");
+
+                    b.Navigation("ImplementAsset");
+
+                    b.Navigation("RateCard");
 
                     b.Navigation("Vehicle");
                 });
