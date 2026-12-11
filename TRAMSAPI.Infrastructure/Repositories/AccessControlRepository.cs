@@ -43,6 +43,18 @@ public class AccessControlRepository : IAccessControlRepository
     public Task<ActionMaster?> GetActionByIdAsync(long actionId, CancellationToken ct = default) =>
         _context.ActionMasters.FirstOrDefaultAsync(a => a.ActionId == actionId, ct);
 
+    public async Task<IReadOnlyList<ActionMaster>> GetActionsByIdsAsync(IReadOnlyList<long> actionIds, CancellationToken ct = default)
+    {
+        var ids = actionIds.Where(id => id > 0).Distinct().ToList();
+        if (ids.Count == 0)
+            return Array.Empty<ActionMaster>();
+
+        return await _context.ActionMasters
+            .AsNoTracking()
+            .Where(a => ids.Contains(a.ActionId))
+            .ToListAsync(ct);
+    }
+
     public Task<bool> ActionNameExistsAsync(string name, long? excludeId = null, CancellationToken ct = default)
     {
         var norm = name.Trim().ToLowerInvariant();
@@ -97,6 +109,19 @@ public class AccessControlRepository : IAccessControlRepository
         return (items, totalCount);
     }
 
+    public async Task<IReadOnlyList<MenuActionMapping>> GetActiveMenuActionsAsync(CancellationToken ct = default) =>
+        await _context.MenuActionMappings
+            .AsNoTracking()
+            .Include(m => m.Menu)
+                .ThenInclude(menu => menu!.ParentMenu)
+            .Include(m => m.Action)
+            .Where(m => m.IsActive && m.Menu != null && m.Menu.IsActive && m.Action != null && m.Action.IsActive)
+            .OrderBy(m => m.Menu!.ParentMenuId == null ? 0 : 1)
+            .ThenBy(m => m.Menu!.DisplayOrder)
+            .ThenBy(m => m.Menu!.MenuId)
+            .ThenBy(m => m.ActionId)
+            .ToListAsync(ct);
+
     public Task<MenuActionMapping?> GetMenuActionByIdAsync(long id, CancellationToken ct = default) =>
         _context.MenuActionMappings
             .Include(m => m.Menu)
@@ -109,11 +134,129 @@ public class AccessControlRepository : IAccessControlRepository
     public Task<bool> MenuExistsAsync(long menuId, CancellationToken ct = default) =>
         _context.MenuMasters.AnyAsync(m => m.MenuId == menuId, ct);
 
+    public Task<bool> IsMenuSystemAsync(long menuId, CancellationToken ct = default) =>
+        _context.MenuMasters.AnyAsync(m => m.MenuId == menuId && m.IsSystemMenu, ct);
+
     public async Task<MenuActionMapping> AddMenuActionAsync(MenuActionMapping entity, CancellationToken ct = default)
     {
         await _context.MenuActionMappings.AddAsync(entity, ct);
         await _context.SaveChangesAsync(ct);
         return (await GetMenuActionByIdAsync(entity.MenuActionMappingId, ct))!;
+    }
+
+    private async Task<List<MenuActionMapping>> SyncMenuActionsCoreAsync(
+        long menuId,
+        IReadOnlyList<long> actionIds,
+        bool isActive,
+        long actorUserId,
+        bool syncExisting,
+        CancellationToken ct)
+    {
+        var existing = await _context.MenuActionMappings
+            .Where(m => m.MenuId == menuId)
+            .ToListAsync(ct);
+
+        var desired = actionIds.Where(id => id > 0).Distinct().ToHashSet();
+
+        if (syncExisting)
+        {
+            foreach (var mapping in existing)
+            {
+                if (!desired.Contains(mapping.ActionId))
+                {
+                    mapping.IsDelete = true;
+                    mapping.IsActive = false;
+                }
+                else
+                {
+                    mapping.IsActive = isActive;
+                }
+            }
+        }
+
+        var existingActionIds = existing.Select(m => m.ActionId).ToHashSet();
+        var toAdd = desired.Where(id => !existingActionIds.Contains(id)).ToList();
+        var added = new List<MenuActionMapping>();
+
+        if (toAdd.Count > 0)
+        {
+            var validActionIds = await _context.ActionMasters
+                .Where(a => a.IsActive && toAdd.Contains(a.ActionId))
+                .Select(a => a.ActionId)
+                .ToListAsync(ct);
+
+            var now = DateTime.UtcNow;
+            foreach (var actionId in validActionIds.Distinct())
+            {
+                added.Add(new MenuActionMapping
+                {
+                    MenuId = menuId,
+                    ActionId = actionId,
+                    IsActive = isActive,
+                    CreatedAt = now,
+                    CreatedBy = actorUserId
+                });
+            }
+
+            if (added.Count > 0)
+            {
+                await _context.MenuActionMappings.AddRangeAsync(added, ct);
+            }
+        }
+
+        return added;
+    }
+
+    public async Task<IReadOnlyList<MenuActionMapping>> AssignMenuActionsAsync(
+        long menuId,
+        IReadOnlyList<long> actionIds,
+        bool isActive,
+        long actorUserId,
+        CancellationToken ct = default)
+    {
+        List<long> addedIds = new();
+        await _context.ExecuteInTransactionAsync(async token =>
+        {
+            var added = await SyncMenuActionsCoreAsync(menuId, actionIds, isActive, actorUserId, syncExisting: false, token);
+            if (added.Count > 0)
+            {
+                await _context.SaveChangesAsync(token);
+                addedIds = added.Select(m => m.MenuActionMappingId).ToList();
+            }
+        }, ct);
+
+        if (addedIds.Count == 0)
+            return Array.Empty<MenuActionMapping>();
+
+        return await _context.MenuActionMappings
+            .AsNoTracking()
+            .Include(m => m.Menu)
+            .Include(m => m.Action)
+            .Where(m => addedIds.Contains(m.MenuActionMappingId))
+            .OrderBy(m => m.ActionId)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<MenuActionMapping>> SyncMenuActionsAsync(
+        long menuId,
+        IReadOnlyList<long> actionIds,
+        bool isActive,
+        long actorUserId,
+        CancellationToken ct = default)
+    {
+        await _context.ExecuteInTransactionAsync(async token =>
+        {
+            await SyncMenuActionsCoreAsync(menuId, actionIds, isActive, actorUserId, syncExisting: true, token);
+            await _context.SaveChangesAsync(token);
+        }, ct);
+
+        return await _context.MenuActionMappings
+            .AsNoTracking()
+            .Include(m => m.Menu)
+            .Include(m => m.Action)
+            .Where(m => m.MenuId == menuId)
+            .OrderBy(m => m.ActionId)
+            .ToListAsync(ct);
     }
 
     public async Task UpdateMenuActionAsync(MenuActionMapping entity, CancellationToken ct = default)
@@ -132,6 +275,7 @@ public class AccessControlRepository : IAccessControlRepository
             .AsNoTracking()
             .Include(p => p.Role)
             .Include(p => p.User)
+            .Include(p => p.Menu)
             .Include(p => p.Action)
             .Where(p => p.TenantId == tenantId);
 
@@ -141,6 +285,9 @@ public class AccessControlRepository : IAccessControlRepository
         if (filter.UserId.HasValue)
             query = query.Where(p => p.UserId == filter.UserId.Value);
 
+        if (filter.MenuId.HasValue)
+            query = query.Where(p => p.MenuId == filter.MenuId.Value);
+
         if (filter.ActionId.HasValue)
             query = query.Where(p => p.ActionId == filter.ActionId.Value);
 
@@ -149,6 +296,7 @@ public class AccessControlRepository : IAccessControlRepository
             query = query.Where(p =>
                 (p.Role != null && p.Role.RoleName.ToLower().Contains(s)) ||
                 (p.User != null && p.User.Name.ToLower().Contains(s)) ||
+                (p.Menu != null && p.Menu.MenuName.ToLower().Contains(s)) ||
                 (p.Action != null && p.Action.ActionName.ToLower().Contains(s)));
         }
 
@@ -166,14 +314,16 @@ public class AccessControlRepository : IAccessControlRepository
         _context.AccessPermissionMappings
             .Include(p => p.Role)
             .Include(p => p.User)
+            .Include(p => p.Menu)
             .Include(p => p.Action)
             .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.AccessPermissionId == id, ct);
 
-    public Task<bool> PermissionExistsAsync(long tenantId, long? roleId, long? userId, long actionId, CancellationToken ct = default) =>
+    public Task<bool> PermissionExistsAsync(long tenantId, long? roleId, long? userId, long? menuId, long actionId, CancellationToken ct = default) =>
         _context.AccessPermissionMappings.AnyAsync(p =>
             p.TenantId == tenantId &&
             p.RoleId == roleId &&
             p.UserId == userId &&
+            p.MenuId == menuId &&
             p.ActionId == actionId, ct);
 
     public async Task<AccessPermissionMapping> AddPermissionAsync(AccessPermissionMapping entity, CancellationToken ct = default)
@@ -189,54 +339,161 @@ public class AccessControlRepository : IAccessControlRepository
         await _context.SaveChangesAsync(ct);
     }
 
-    public async Task SyncPermissionsAsync(
+    public async Task<IReadOnlyList<AccessPermissionMapping>> GetCallerActivePermissionsAsync(
+        long tenantId,
+        long userId,
+        CancellationToken ct = default)
+    {
+        var roleIds = await _context.UserRoleMappings
+            .AsNoTracking()
+            .Where(urm => urm.TenantId == tenantId && urm.UserId == userId && urm.IsActive && urm.Role != null && urm.Role.IsActive)
+            .Select(urm => urm.RoleId)
+            .Distinct()
+            .ToListAsync(ct);
+
+        return await _context.AccessPermissionMappings
+            .AsNoTracking()
+            .Where(p => p.TenantId == tenantId &&
+                        p.IsActive &&
+                        (p.UserId == userId || (p.RoleId.HasValue && roleIds.Contains(p.RoleId.Value))))
+            .ToListAsync(ct);
+    }
+
+    public Task<bool> UserHasSystemRoleAsync(long userId, CancellationToken ct = default) =>
+        _context.UserRoleMappings.AnyAsync(m =>
+            m.UserId == userId &&
+            m.IsActive &&
+            m.Role != null &&
+            m.Role.IsActive &&
+            m.Role.IsSystemRole, ct);
+
+    public Task<Role?> GetRoleForPermissionTargetAsync(long tenantId, long roleId, CancellationToken ct = default) =>
+        _context.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.RoleId == roleId && (r.TenantId == tenantId || r.TenantId == 0), ct);
+
+    public async Task<IReadOnlyList<long>> GetAffectedUserIdsAsync(
         long tenantId,
         long? roleId,
         long? userId,
-        IReadOnlyList<long> actionIds,
-        long actorUserId,
         CancellationToken ct = default)
     {
-        var existing = await _context.AccessPermissionMappings
-            .Where(p => p.TenantId == tenantId && p.RoleId == roleId && p.UserId == userId)
-            .ToListAsync(ct);
+        var ids = new HashSet<long>();
+        if (userId is > 0)
+            ids.Add(userId.Value);
 
-        var desiredSet = actionIds.Distinct().ToHashSet();
-
-        foreach (var item in existing)
+        if (roleId is > 0)
         {
-            if (!desiredSet.Contains(item.ActionId))
-                item.IsDelete = true;
-            else
-                item.IsActive = true;
-        }
-
-        var existingActionIds = existing.Select(p => p.ActionId).ToHashSet();
-        var toAdd = desiredSet.Where(id => !existingActionIds.Contains(id)).ToList();
-
-        if (toAdd.Count > 0)
-        {
-            var validActionIds = await _context.ActionMasters
-                .Where(a => toAdd.Contains(a.ActionId))
-                .Select(a => a.ActionId)
+            var roleUserIds = await _context.UserRoleMappings
+                .AsNoTracking()
+                .Where(m => m.TenantId == tenantId && m.RoleId == roleId.Value && m.IsActive)
+                .Select(m => m.UserId)
+                .Distinct()
                 .ToListAsync(ct);
 
-            var now = DateTime.UtcNow;
-            foreach (var actionId in validActionIds)
-            {
-                await _context.AccessPermissionMappings.AddAsync(new AccessPermissionMapping
-                {
-                    TenantId = tenantId,
-                    RoleId = roleId,
-                    UserId = userId,
-                    ActionId = actionId,
-                    IsActive = true,
-                    CreatedAt = now,
-                    CreatedBy = actorUserId
-                }, ct);
-            }
+            foreach (var uid in roleUserIds)
+                ids.Add(uid);
         }
 
-        await _context.SaveChangesAsync(ct);
+        return ids.ToList();
     }
+
+    public Task SyncPermissionsAsync(
+        long tenantId,
+        long? roleId,
+        long? userId,
+        IReadOnlyList<PermissionMenuActionItemDto>? menuPermissions,
+        IReadOnlyList<long> actionIds,
+        long actorUserId,
+        IReadOnlySet<(long MenuId, long ActionId)>? callerPermittedPairs = null,
+        IReadOnlySet<long>? callerGlobalActionIds = null,
+        CancellationToken ct = default) =>
+        _context.ExecuteInTransactionAsync(async token =>
+        {
+            var existing = await _context.AccessPermissionMappings
+                .Where(p => p.TenantId == tenantId && p.RoleId == roleId && p.UserId == userId)
+                .ToListAsync(token);
+
+            var desiredKeys = menuPermissions != null
+                ? menuPermissions
+                    .Where(x => x.MenuId > 0 && x.ActionId > 0)
+                    .Select(x => ((long?)x.MenuId, x.ActionId))
+                    .ToHashSet()
+                : actionIds
+                    .Where(id => id > 0)
+                    .Select(id => ((long?)null, id))
+                    .ToHashSet();
+
+            bool IsWithinCallerScope(long? menuId, long actionId)
+            {
+                if (callerPermittedPairs == null)
+                    return true;
+
+                if (menuId.HasValue)
+                    return callerPermittedPairs.Contains((menuId.Value, actionId)) ||
+                           (callerGlobalActionIds?.Contains(actionId) ?? false);
+
+                return callerGlobalActionIds?.Contains(actionId) ?? false;
+            }
+
+            foreach (var item in existing)
+            {
+                if (!IsWithinCallerScope(item.MenuId, item.ActionId))
+                    continue;
+
+                if (!desiredKeys.Contains((item.MenuId, item.ActionId)))
+                {
+                    item.IsDelete = true;
+                    item.IsActive = false;
+                }
+                else
+                {
+                    item.IsActive = true;
+                }
+            }
+
+            var existingKeys = existing.Select(p => (p.MenuId, p.ActionId)).ToHashSet();
+            var toAdd = desiredKeys
+                .Where(k => !existingKeys.Contains(k) && IsWithinCallerScope(k.Item1, k.Item2))
+                .ToList();
+
+            if (toAdd.Count > 0)
+            {
+                var requestedActionIds = toAdd.Select(k => k.Item2).Distinct().ToList();
+                var validActionIds = (await _context.ActionMasters
+                    .Where(a => a.IsActive && requestedActionIds.Contains(a.ActionId))
+                    .Select(a => a.ActionId)
+                    .ToListAsync(token))
+                    .ToHashSet();
+
+                var validMenuActionPairs = (await _context.MenuActionMappings
+                    .Where(mam => mam.IsActive)
+                    .Select(mam => new { mam.MenuId, mam.ActionId })
+                    .ToListAsync(token))
+                    .Select(x => (x.MenuId, x.ActionId))
+                    .ToHashSet();
+
+                var now = DateTime.UtcNow;
+                foreach (var (menuId, actionId) in toAdd)
+                {
+                    if (!validActionIds.Contains(actionId))
+                        continue;
+
+                    if (menuId.HasValue && !validMenuActionPairs.Contains((menuId.Value, actionId)))
+                        continue;
+
+                    await _context.AccessPermissionMappings.AddAsync(new AccessPermissionMapping
+                    {
+                        TenantId = tenantId,
+                        RoleId = roleId,
+                        UserId = userId,
+                        MenuId = menuId,
+                        ActionId = actionId,
+                        IsActive = true,
+                        CreatedAt = now,
+                        CreatedBy = actorUserId
+                    }, token);
+                }
+            }
+
+            await _context.SaveChangesAsync(token);
+        }, ct);
 }

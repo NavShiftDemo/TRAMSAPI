@@ -25,6 +25,9 @@ public class AccessPermissionMappingConfiguration : IEntityTypeConfiguration<Acc
         builder.Property(e => e.UserId)
                .HasColumnName("user_id");
 
+        builder.Property(e => e.MenuId)
+               .HasColumnName("menu_id");
+
         builder.Property(e => e.ActionId)
                .HasColumnName("action_id")
                .IsRequired();
@@ -53,6 +56,11 @@ public class AccessPermissionMappingConfiguration : IEntityTypeConfiguration<Acc
         builder.HasOne(e => e.User)
                .WithMany(u => u.AccessPermissionMappings)
                .HasForeignKey(e => e.UserId)
+               .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(e => e.Menu)
+               .WithMany(m => m.AccessPermissionMappings)
+               .HasForeignKey(e => e.MenuId)
                .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne(e => e.Action)
