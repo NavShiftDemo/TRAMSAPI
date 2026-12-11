@@ -309,33 +309,6 @@ public class ApplicationDbContext : DbContext
         return AuditActionType.UPDATE;
     }
 
-    internal Task ExecuteInTransactionAsync(Func<Task> operation, CancellationToken ct = default) =>
-        ExecuteInTransactionAsync(async () =>
-        {
-            await operation();
-            return true;
-        }, ct);
-
-    internal async Task<T> ExecuteInTransactionAsync<T>(Func<Task<T>> operation, CancellationToken ct = default)
-    {
-        var strategy = Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
-        {
-            await using var transaction = await Database.BeginTransactionAsync(ct);
-            try
-            {
-                var result = await operation();
-                await transaction.CommitAsync(ct);
-                return result;
-            }
-            catch
-            {
-                await transaction.RollbackAsync(CancellationToken.None);
-                throw;
-            }
-        });
-    }
-
     internal Task<string> GenerateNextTenantCodeAsync(CancellationToken ct = default) =>
         GenerateNextCodeAsync(
             scope: 1,

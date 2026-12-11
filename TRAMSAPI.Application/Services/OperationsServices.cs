@@ -82,24 +82,6 @@ public class RateCardService : BaseService, IRateCardService
             return ServiceResult<RateCardDto>.Ok(MapRateCard(reloaded), "Rate card updated successfully.");
         }, $"updating rate card {id}");
 
-    private async Task<ServiceResult<RateCardDto>?> ValidateTargetsAsync(
-        long tenantId,
-        long? vehicleId,
-        long? implementAssetId,
-        CancellationToken ct)
-    {
-        if (!vehicleId.HasValue && !implementAssetId.HasValue)
-            return ServiceResult<RateCardDto>.BadRequest("Either VehicleId or ImplementAssetId must be provided.");
-
-        if (vehicleId.HasValue && !await _repo.VehicleExistsAsync(tenantId, vehicleId.Value, ct))
-            return ServiceResult<RateCardDto>.NotFound($"Vehicle {vehicleId.Value} not found.");
-
-        if (implementAssetId.HasValue && !await _repo.ImplementAssetExistsAsync(tenantId, implementAssetId.Value, ct))
-            return ServiceResult<RateCardDto>.NotFound($"Implement asset {implementAssetId.Value} not found.");
-
-        return null;
-    }
-
     public Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {

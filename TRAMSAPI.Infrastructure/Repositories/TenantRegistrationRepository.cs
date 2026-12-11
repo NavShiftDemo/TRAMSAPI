@@ -42,18 +42,17 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
         UserRoleMapping userRoleMapping,
         UserOtpVerification otpVerification,
         CancellationToken cancellationToken = default) =>
-        _context.ExecuteInTransactionAsync(async () =>
+        _context.ExecuteInTransactionAsync(async ct =>
         {
-            _context.ChangeTracker.Clear();
             tenant.TenantId = 0;
             owner.UserId = 0;
             userRoleMapping.UserRoleId = 0;
             otpVerification.OtpId = 0;
 
             // 1. Allocate sequential TenantCode atomically and create inactive Tenant to generate TenantId
-            tenant.TenantCode = await _context.GenerateNextTenantCodeAsync(cancellationToken);
-            await _context.TenantMasters.AddAsync(tenant, cancellationToken);
-            await _context.SaveChangesAsync(cancellationToken);
+            tenant.TenantCode = await _context.GenerateNextTenantCodeAsync(ct);
+            await _context.TenantMasters.AddAsync(tenant, ct);
+            await _context.SaveChangesAsync(ct);
 
             // 2. Reuse the shared seeded Owner role (TenantId = 0) across all tenants instead of creating per-tenant Owner roles.
             var ownerRole = await _context.Roles
@@ -87,7 +86,7 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
             await _context.UserRoleMappings.AddAsync(userRoleMapping, ct);
             await _context.UserOtpVerifications.AddAsync(otpVerification, ct);
 
-            await _context.SaveChangesAsync(cancellationToken);
+            await _context.SaveChangesAsync(ct);
         }, cancellationToken);
 
     public async Task<User?> GetOwnerByEmailAsync(string email, CancellationToken cancellationToken = default)
@@ -136,7 +135,7 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
         long userId,
         long? otpId,
         CancellationToken cancellationToken = default) =>
-        _context.ExecuteInTransactionAsync(async () =>
+        _context.ExecuteInTransactionAsync(async ct =>
         {
             var tenant = await _context.TenantMasters.FirstOrDefaultAsync(t => t.TenantId == tenantId, ct);
             if (tenant != null)
@@ -165,6 +164,6 @@ public class TenantRegistrationRepository : ITenantRegistrationRepository
                 }
             }
 
-            await _context.SaveChangesAsync(cancellationToken);
+            await _context.SaveChangesAsync(ct);
         }, cancellationToken);
 }

@@ -145,13 +145,12 @@ public class OperationsRepository : IOperationsRepository
 
     public async Task<Job> AddJobAsync(Job entity, CancellationToken ct = default)
     {
-        await _context.ExecuteInTransactionAsync(async () =>
+        await _context.ExecuteInTransactionAsync(async token =>
         {
-            _context.ChangeTracker.Clear();
             entity.JobId = 0;
-            entity.JobKey = await _context.GenerateNextJobKeyAsync(entity.TenantId, ct);
-            await _context.Jobs.AddAsync(entity, ct);
-            await _context.SaveChangesAsync(ct);
+            entity.JobKey = await _context.GenerateNextJobKeyAsync(entity.TenantId, token);
+            await _context.Jobs.AddAsync(entity, token);
+            await _context.SaveChangesAsync(token);
         }, ct);
 
         return (await GetJobByIdAsync(entity.TenantId, entity.JobId, ct))!;
