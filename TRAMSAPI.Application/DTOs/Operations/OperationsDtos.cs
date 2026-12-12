@@ -115,6 +115,7 @@ public class UpdateRateCardRequest : IValidatableObject
 public class JobFilterDto : PaginationFilterDto
 {
     public long? VehicleId { get; set; }
+    public long? ImplementAssetId { get; set; }
     public long? DriverId { get; set; }
     public long? CustomerId { get; set; }
     public DateTime? FromDate { get; set; }

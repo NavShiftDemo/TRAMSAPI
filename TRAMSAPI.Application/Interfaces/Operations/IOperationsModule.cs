@@ -8,13 +8,13 @@ public interface IOperationsRepository
 {
     // RateCards
     Task<(IReadOnlyList<RateCard> Items, int TotalCount)> GetPagedRateCardsAsync(long tenantId, RateCardFilterDto filter, CancellationToken ct = default);
-    Task<RateCard?> GetRateCardByIdAsync(long tenantId, long id, CancellationToken ct = default);
+    Task<RateCard?> GetRateCardByIdAsync(long tenantId, long id, bool asNoTracking = false, CancellationToken ct = default);
     Task<RateCard> AddRateCardAsync(RateCard entity, CancellationToken ct = default);
     Task UpdateRateCardAsync(RateCard entity, CancellationToken ct = default);
 
     // Jobs
     Task<(IReadOnlyList<Job> Items, int TotalCount)> GetPagedJobsAsync(long tenantId, JobFilterDto filter, CancellationToken ct = default);
-    Task<Job?> GetJobByIdAsync(long tenantId, long id, CancellationToken ct = default);
+    Task<Job?> GetJobByIdAsync(long tenantId, long id, bool asNoTracking = false, CancellationToken ct = default);
     Task<bool> JobKeyExistsAsync(long tenantId, string jobKey, long? excludeJobId = null, CancellationToken ct = default);
     Task<Job> AddJobAsync(Job entity, CancellationToken ct = default);
     Task UpdateJobAsync(Job entity, CancellationToken ct = default);
@@ -43,6 +43,7 @@ public interface IOperationsRepository
     Task UpdateVehicleKilometersIfHigherAsync(long tenantId, long vehicleId, decimal kilometers, CancellationToken ct = default);
     Task<bool> VehicleExistsAsync(long tenantId, long vehicleId, CancellationToken ct = default);
     Task<bool> ImplementAssetExistsAsync(long tenantId, long implementAssetId, CancellationToken ct = default);
+    Task<bool> DriverUserExistsAsync(long tenantId, long driverUserId, CancellationToken ct = default);
     Task<bool> UserExistsAsync(long tenantId, long userId, CancellationToken ct = default);
     Task<bool> CustomerExistsAsync(long tenantId, long customerId, CancellationToken ct = default);
 }

@@ -40,7 +40,8 @@ public class OperationsRepository : IOperationsRepository
             query = query.Where(r =>
                 (r.Description != null && r.Description.ToLower().Contains(s)) ||
                 (r.Vehicle != null && r.Vehicle.VehicleNumber.ToLower().Contains(s)) ||
-                (r.ImplementAsset != null && r.ImplementAsset.ImplementCode.ToLower().Contains(s)));
+                (r.ImplementAsset != null && (r.ImplementAsset.ImplementCode.ToLower().Contains(s) ||
+                                              (r.ImplementAsset.Name != null && r.ImplementAsset.Name.ToLower().Contains(s)))));
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -53,17 +54,23 @@ public class OperationsRepository : IOperationsRepository
         return (items, totalCount);
     }
 
-    public Task<RateCard?> GetRateCardByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
-        _context.RateCards
+    public Task<RateCard?> GetRateCardByIdAsync(long tenantId, long id, bool asNoTracking = false, CancellationToken ct = default)
+    {
+        var query = _context.RateCards.AsQueryable();
+        if (asNoTracking)
+            query = query.AsNoTracking();
+
+        return query
             .Include(r => r.Vehicle)
             .Include(r => r.ImplementAsset)
             .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.RateCardId == id, ct);
+    }
 
     public async Task<RateCard> AddRateCardAsync(RateCard entity, CancellationToken ct = default)
     {
         await _context.RateCards.AddAsync(entity, ct);
         await _context.SaveChangesAsync(ct);
-        return (await GetRateCardByIdAsync(entity.TenantId, entity.RateCardId, ct))!;
+        return (await GetRateCardByIdAsync(entity.TenantId, entity.RateCardId, asNoTracking: true, ct))!;
     }
 
     public async Task UpdateRateCardAsync(RateCard entity, CancellationToken ct = default)
@@ -90,6 +97,9 @@ public class OperationsRepository : IOperationsRepository
         if (filter.VehicleId.HasValue)
             query = query.Where(j => j.VehicleId == filter.VehicleId.Value);
 
+        if (filter.ImplementAssetId.HasValue)
+            query = query.Where(j => j.ImplementAssetId == filter.ImplementAssetId.Value);
+
         if (filter.DriverId.HasValue)
             query = query.Where(j => j.DriverId == filter.DriverId.Value);
 
@@ -100,13 +110,21 @@ public class OperationsRepository : IOperationsRepository
             query = query.Where(j => j.CreatedAt >= DateTime.SpecifyKind(filter.FromDate.Value, DateTimeKind.Utc));
 
         if (filter.ToDate.HasValue)
-            query = query.Where(j => j.CreatedAt <= DateTime.SpecifyKind(filter.ToDate.Value, DateTimeKind.Utc));
+        {
+            var rawTo = filter.ToDate.Value;
+            var effectiveTo = rawTo.TimeOfDay == TimeSpan.Zero
+                ? rawTo.Date.AddDays(1).AddTicks(-1)
+                : rawTo;
+            query = query.Where(j => j.CreatedAt <= DateTime.SpecifyKind(effectiveTo, DateTimeKind.Utc));
+        }
 
         if (filter.NormalizedSearch is { } s)
         {
             query = query.Where(j =>
                 j.JobKey.ToLower().Contains(s) ||
                 (j.Vehicle != null && j.Vehicle.VehicleNumber.ToLower().Contains(s)) ||
+                (j.ImplementAsset != null && (j.ImplementAsset.ImplementCode.ToLower().Contains(s) ||
+                                              (j.ImplementAsset.Name != null && j.ImplementAsset.Name.ToLower().Contains(s)))) ||
                 (j.Driver != null && j.Driver.Name.ToLower().Contains(s)) ||
                 _context.Users.Any(u =>
                     u.TenantId == tenantId &&
@@ -125,14 +143,20 @@ public class OperationsRepository : IOperationsRepository
         return (items, totalCount);
     }
 
-    public Task<Job?> GetJobByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
-        _context.Jobs
+    public Task<Job?> GetJobByIdAsync(long tenantId, long id, bool asNoTracking = false, CancellationToken ct = default)
+    {
+        var query = _context.Jobs.AsQueryable();
+        if (asNoTracking)
+            query = query.AsNoTracking();
+
+        return query
             .Include(j => j.Vehicle)
             .Include(j => j.ImplementAsset)
             .Include(j => j.RateCard)
             .Include(j => j.Driver)
             .Include(j => j.AdditionalJobs)
             .FirstOrDefaultAsync(j => j.TenantId == tenantId && j.JobId == id, ct);
+    }
 
     public Task<bool> JobKeyExistsAsync(long tenantId, string jobKey, long? excludeJobId = null, CancellationToken ct = default)
     {
@@ -153,7 +177,7 @@ public class OperationsRepository : IOperationsRepository
             await _context.SaveChangesAsync(token);
         }, ct);
 
-        return (await GetJobByIdAsync(entity.TenantId, entity.JobId, ct))!;
+        return (await GetJobByIdAsync(entity.TenantId, entity.JobId, asNoTracking: true, ct))!;
     }
 
     public async Task UpdateJobAsync(Job entity, CancellationToken ct = default)
@@ -446,6 +470,23 @@ public class OperationsRepository : IOperationsRepository
 
     public Task<bool> ImplementAssetExistsAsync(long tenantId, long implementAssetId, CancellationToken ct = default) =>
         _context.ImplementAssets.AnyAsync(i => i.TenantId == tenantId && i.ImplementAssetId == implementAssetId, ct);
+
+    public Task<bool> DriverUserExistsAsync(long tenantId, long driverUserId, CancellationToken ct = default) =>
+        _context.Users.AnyAsync(u =>
+            u.TenantId == tenantId &&
+            u.UserId == driverUserId &&
+            u.IsActive &&
+            (_context.DriverOperatorDetails.Any(d =>
+                d.TenantId == tenantId &&
+                d.UserId == driverUserId &&
+                d.IsActive) ||
+             u.UserRoleMappings.Any(m =>
+                m.TenantId == tenantId &&
+                m.IsActive &&
+                m.Role != null &&
+                m.Role.IsActive &&
+                (m.Role.RoleName.ToLower().Contains("driver") ||
+                 m.Role.RoleName.ToLower().Contains("operator")))), ct);
 
     public Task<bool> UserExistsAsync(long tenantId, long userId, CancellationToken ct = default) =>
         _context.Users.AnyAsync(u => u.TenantId == tenantId && u.UserId == userId, ct);
