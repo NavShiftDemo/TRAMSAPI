@@ -51,6 +51,7 @@ public static class DependencyInjection
 
         // Infrastructure Services
         services.AddSingleton<IAccountNumberProtector, AccountNumberProtector>();
+        services.AddScoped<IIfscLookupService, IfscLookupService>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IOtpNotificationService, EmailNotificationService>();
         services.AddScoped<ITranslationService, TranslationService>();

@@ -19,6 +19,17 @@ public class AccountNumberDto
     public DateTime CreatedAt { get; set; }
 }
 
+public class IfscLookupDto
+{
+    public string Ifsc { get; set; } = string.Empty;
+    public string Bank { get; set; } = string.Empty;
+    public string Branch { get; set; } = string.Empty;
+    public string? City { get; set; }
+    public string? District { get; set; }
+    public string? State { get; set; }
+    public string? Address { get; set; }
+}
+
 public class CreateAccountNumberRequest
 {
     public long TenantId { get; set; }
