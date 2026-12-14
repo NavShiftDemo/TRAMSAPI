@@ -33,13 +33,18 @@ public class MenuRepository : IMenuRepository
     public async Task<MenuMaster?> GetByIdAsync(long menuId)
     {
         return await _context.MenuMasters
+            .Include(m => m.ParentMenu)
             .FirstOrDefaultAsync(m => m.MenuId == menuId);
     }
 
     public async Task<List<MenuMaster>> GetAllAsync()
     {
         return await _context.MenuMasters
-            .OrderBy(m => m.MenuId)
+            .AsNoTracking()
+            .Include(m => m.ParentMenu)
+            .OrderBy(m => m.ParentMenuId == null ? 0 : 1)
+            .ThenBy(m => m.DisplayOrder)
+            .ThenBy(m => m.MenuId)
             .ToListAsync();
     }
 

@@ -35,7 +35,7 @@ public class FinancialRepository : IFinancialRepository
         if (filter.NormalizedSearch is { } s)
         {
             query = query.Where(a =>
-                a.AccountNo.ToLower().Contains(s) ||
+                a.Nonencrypted.ToString().Contains(s) ||
                 a.BankName.ToLower().Contains(s) ||
                 a.IFSC.ToLower().Contains(s) ||
                 (a.User != null && a.User.Name.ToLower().Contains(s)));

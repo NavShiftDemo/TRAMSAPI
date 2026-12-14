@@ -21,9 +21,6 @@ public class CreateTenantRequest
     [Required, MaxLength(150)]
     public string BusinessName { get; set; } = string.Empty;
 
-    [MaxLength(50)]
-    public string? TenantCode { get; set; }
-
     [EmailAddress, MaxLength(150)]
     public string? CompanyEmail { get; set; }
 
@@ -50,6 +47,7 @@ public class UpdateTenantRequest
 public class UserFilterDto : PaginationFilterDto
 {
     public long? RoleId { get; set; }
+    public string? RoleName { get; set; }
     public bool? IsActive { get; set; }
 }
 
@@ -181,7 +179,31 @@ public class CreateUserRoleMappingRequest
     public long UserId { get; set; }
 
     [Range(1, long.MaxValue)]
-    public long RoleId { get; set; }
+    public long? RoleId { get; set; }
+
+    public List<long>? RoleIds { get; set; }
+}
+
+public class UpdateUserRoleMappingRequest
+{
+    public long TenantId { get; set; }
+
+    [Range(1, long.MaxValue)]
+    public long? RoleId { get; set; }
+
+    public List<long>? RoleIds { get; set; }
+
+    public bool IsActive { get; set; } = true;
+}
+
+public class SyncUserRolesRequest
+{
+    public long TenantId { get; set; }
+
+    [Range(1, long.MaxValue)]
+    public long UserId { get; set; }
+
+    public List<long> RoleIds { get; set; } = new();
 }
 
 public class DriverFilterDto : PaginationFilterDto

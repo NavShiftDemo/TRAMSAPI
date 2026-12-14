@@ -10,10 +10,22 @@ namespace TRAMSAPI.Web.Controllers.Financials;
 public class AccountNumbersController : ApiControllerBase
 {
     private readonly IAccountNumberService _service;
+    private readonly IIfscLookupService _ifscService;
 
-    public AccountNumbersController(IAccountNumberService service, ICurrentUser currentUser) : base(currentUser)
+    public AccountNumbersController(
+        IAccountNumberService service,
+        IIfscLookupService ifscService,
+        ICurrentUser currentUser) : base(currentUser)
     {
         _service = service;
+        _ifscService = ifscService;
+    }
+
+    [HttpGet("ifsc/{ifsc}")]
+    public async Task<IActionResult> LookupIfsc(string ifsc, CancellationToken ct)
+    {
+        var result = await _ifscService.LookupAsync(ifsc, ct);
+        return FromServiceResult(result);
     }
 
     [HttpGet]

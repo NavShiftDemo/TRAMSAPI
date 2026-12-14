@@ -25,6 +25,16 @@ public class AccessPermissionsController : ApiControllerBase
         return FromServiceResult(result);
     }
 
+    [HttpGet("matrix")]
+    public async Task<IActionResult> GetMatrix([FromQuery] long? tenantId, [FromQuery] long? roleId, CancellationToken ct)
+    {
+        if (!TryResolveTenantAndUser(tenantId, out var resolvedTenantId, out var actorUserId, out var error))
+            return error!;
+
+        var result = await _service.GetMatrixAsync(resolvedTenantId, actorUserId, roleId, ct);
+        return FromServiceResult(result);
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateAccessPermissionRequest request, CancellationToken ct)
     {

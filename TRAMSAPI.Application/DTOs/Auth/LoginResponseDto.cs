@@ -29,6 +29,8 @@ public class AllowedMenuDto
     public long MenuId { get; set; }
     public string MenuKey { get; set; } = string.Empty;
     public string MenuName { get; set; } = string.Empty;
+    public long? ParentMenuId { get; set; }
+    public int DisplayOrder { get; set; }
     public List<string> Actions { get; set; } = new();
 }
 

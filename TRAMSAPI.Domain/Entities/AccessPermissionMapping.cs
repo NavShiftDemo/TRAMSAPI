@@ -11,6 +11,7 @@ public class AccessPermissionMapping : ISoftDeletable
     public long TenantId { get; set; }
     public long? RoleId { get; set; }
     public long? UserId { get; set; }
+    public long? MenuId { get; set; }
     public long ActionId { get; set; }
     public bool IsActive { get; set; } = true;
     public bool IsDelete { get; set; } = false;
@@ -21,5 +22,6 @@ public class AccessPermissionMapping : ISoftDeletable
     public virtual TenantMaster? Tenant { get; set; }
     public virtual Role? Role { get; set; }
     public virtual User? User { get; set; }
+    public virtual MenuMaster? Menu { get; set; }
     public virtual ActionMaster? Action { get; set; }
 }

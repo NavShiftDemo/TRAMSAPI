@@ -5,6 +5,11 @@ namespace TRAMSAPI.Infrastructure.Persistence.Seeds;
 
 public static class UserSeedData
 {
+    public const long DeveloperRoleId = 1L;
+    public const long OwnerRoleId = 2L;
+    public const long ClientRoleId = 3L;
+    public const long DriverRoleId = 4L;
+
     // Deterministic salt (29 chars) for password "Admin" so EF Core migration remains deterministic
     private static readonly string AdminPasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin", "$2a$11$e8xr3VpVy9w5RZZaH6N5qu");
 
@@ -26,15 +31,45 @@ public static class UserSeedData
             }
         );
 
-        // 2. Developer Role (Global system role: TenantId = 0)
+        // 2. Global Roles (TenantId = 0)
         modelBuilder.Entity<Role>().HasData(
             new Role
             {
-                RoleId = 1,
+                RoleId = DeveloperRoleId,
                 TenantId = 0,
                 RoleName = "Developer",
                 Description = "Developer with system administrative privileges",
                 IsSystemRole = true,
+                IsActive = true,
+                CreatedAt = seedDate
+            },
+            new Role
+            {
+                RoleId = OwnerRoleId,
+                TenantId = 0,
+                RoleName = "Owner",
+                Description = "Primary owner of the registered organization",
+                IsSystemRole = false,
+                IsActive = true,
+                CreatedAt = seedDate
+            },
+            new Role
+            {
+                RoleId = ClientRoleId,
+                TenantId = 0,
+                RoleName = "Client/Customer",
+                Description = "Client / Customer with portal access",
+                IsSystemRole = false,
+                IsActive = true,
+                CreatedAt = seedDate
+            },
+            new Role
+            {
+                RoleId = DriverRoleId,
+                TenantId = 0,
+                RoleName = "Driver",
+                Description = "Driver / Operator with trip portal access",
+                IsSystemRole = false,
                 IsActive = true,
                 CreatedAt = seedDate
             }

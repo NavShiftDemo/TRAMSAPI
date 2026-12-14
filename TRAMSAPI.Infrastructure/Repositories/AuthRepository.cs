@@ -40,27 +40,31 @@ public class AuthRepository : IAuthRepository
         long tenantId,
         IReadOnlyList<long> roleIds,
         IReadOnlyList<string> roleNames,
+        bool isSystemUser = false,
         CancellationToken cancellationToken = default)
     {
-        var isFullAccessRole = roleNames.Any(r =>
-            string.Equals(r, "Developer", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(r, "Owner", StringComparison.OrdinalIgnoreCase));
+        var isFullAccessUser = isSystemUser || roleNames.Any(r =>
+            string.Equals(r, "Developer", StringComparison.OrdinalIgnoreCase));
 
         var menus = await _context.MenuMasters
             .AsNoTracking()
-            .Where(m => m.IsActive)
+            .Where(m => m.IsActive && (isFullAccessUser || !m.IsSystemMenu))
             .Include(m => m.MenuActionMappings)
                 .ThenInclude(mam => mam.Action)
-            .OrderBy(m => m.MenuName)
+            .OrderBy(m => m.ParentMenuId == null ? 0 : 1)
+            .ThenBy(m => m.DisplayOrder)
+            .ThenBy(m => m.MenuName)
             .ToListAsync(cancellationToken);
 
-        if (isFullAccessRole)
+        if (isFullAccessUser)
         {
             return menus.Select(m => new AllowedMenuDto
             {
                 MenuId = m.MenuId,
                 MenuKey = m.MenuKey,
                 MenuName = m.MenuName,
+                ParentMenuId = m.ParentMenuId,
+                DisplayOrder = m.DisplayOrder,
                 Actions = m.MenuActionMappings
                     .Where(mam => mam.IsActive && mam.Action != null && mam.Action.IsActive)
                     .Select(mam => mam.Action!.ActionName)
@@ -69,16 +73,24 @@ public class AuthRepository : IAuthRepository
             }).ToList();
         }
 
-        var permittedActionIds = await _context.AccessPermissionMappings
+        var permittedRows = await _context.AccessPermissionMappings
             .AsNoTracking()
             .Where(p => p.TenantId == tenantId
                         && p.IsActive
                         && (p.UserId == userId || (p.RoleId.HasValue && roleIds.Contains(p.RoleId.Value))))
-            .Select(p => p.ActionId)
+            .Select(p => new { p.MenuId, p.ActionId })
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        var permittedSet = permittedActionIds.ToHashSet();
+        var menuActionPairs = permittedRows
+            .Where(p => p.MenuId.HasValue)
+            .Select(p => (p.MenuId!.Value, p.ActionId))
+            .ToHashSet();
+
+        var globalActionIds = permittedRows
+            .Where(p => !p.MenuId.HasValue)
+            .Select(p => p.ActionId)
+            .ToHashSet();
 
         return menus
             .Select(m =>
@@ -87,7 +99,8 @@ public class AuthRepository : IAuthRepository
                     .Where(mam => mam.IsActive
                                   && mam.Action != null
                                   && mam.Action.IsActive
-                                  && permittedSet.Contains(mam.ActionId))
+                                  && (menuActionPairs.Contains((m.MenuId, mam.ActionId)) ||
+                                      globalActionIds.Contains(mam.ActionId)))
                     .Select(mam => mam.Action!.ActionName)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
@@ -97,6 +110,8 @@ public class AuthRepository : IAuthRepository
                     MenuId = m.MenuId,
                     MenuKey = m.MenuKey,
                     MenuName = m.MenuName,
+                    ParentMenuId = m.ParentMenuId,
+                    DisplayOrder = m.DisplayOrder,
                     Actions = actions
                 };
             })

@@ -11,4 +11,8 @@ public class CreateMenuRequestDto
     [Required]
     [StringLength(100)]
     public string MenuKey { get; set; } = string.Empty;
+
+    public long? ParentMenuId { get; set; }
+    public bool IsSystemMenu { get; set; } = false;
+    public int DisplayOrder { get; set; } = 0;
 }

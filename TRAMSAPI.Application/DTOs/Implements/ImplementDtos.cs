@@ -75,9 +75,6 @@ public class CreateImplementAssetRequest
     public long TenantId { get; set; }
     public long? ImplementMasterId { get; set; }
 
-    [Required, MaxLength(50)]
-    public string ImplementCode { get; set; } = string.Empty;
-
     [MaxLength(150)]
     public string? Name { get; set; }
 
@@ -94,9 +91,6 @@ public class CreateImplementAssetRequest
 public class UpdateImplementAssetRequest
 {
     public long? ImplementMasterId { get; set; }
-
-    [Required, MaxLength(50)]
-    public string ImplementCode { get; set; } = string.Empty;
 
     [MaxLength(150)]
     public string? Name { get; set; }

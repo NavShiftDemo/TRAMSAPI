@@ -31,17 +31,26 @@ public class MenuService : BaseService, IMenuService
                 return ServiceResult<MenuResponseDto>.Conflict("A menu with this key already exists.");
             }
 
+            if (request.ParentMenuId.HasValue && await _menuRepository.GetByIdAsync(request.ParentMenuId.Value) == null)
+            {
+                return ServiceResult<MenuResponseDto>.BadRequest("Selected parent menu was not found.");
+            }
+
             var menu = new MenuMaster
             {
                 MenuName = request.MenuName.Trim(),
                 MenuKey = menuKey,
+                ParentMenuId = request.ParentMenuId,
+                IsSystemMenu = request.IsSystemMenu,
+                DisplayOrder = request.DisplayOrder,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = _currentUser.UserId
             };
 
             await _menuRepository.AddAsync(menu);
-            return ServiceResult<MenuResponseDto>.Created(MapToResponse(menu), "Menu created successfully.");
+            var created = await _menuRepository.GetByIdAsync(menu.MenuId) ?? menu;
+            return ServiceResult<MenuResponseDto>.Created(MapToResponse(created), "Menu created successfully.");
         }, "creating menu");
 
     public Task<ServiceResult<PagedResultDto<MenuResponseDto>>> GetAllMenusAsync(
@@ -52,12 +61,14 @@ public class MenuService : BaseService, IMenuService
             var effectiveFilter = filter ?? new PaginationFilterDto();
             var menus = await _menuRepository.GetAllAsync();
 
-            IEnumerable<MenuMaster> query = menus;
+            var isFullAccess = _currentUser.IsSystemUser || _currentUser.IsInRole("Developer");
+            IEnumerable<MenuMaster> query = isFullAccess ? menus : menus.Where(m => !m.IsSystemMenu);
             if (effectiveFilter.NormalizedSearch is { } search)
             {
                 query = query.Where(m =>
                     m.MenuName.ToLowerInvariant().Contains(search) ||
-                    m.MenuKey.ToLowerInvariant().Contains(search));
+                    m.MenuKey.ToLowerInvariant().Contains(search) ||
+                    (m.ParentMenu != null && m.ParentMenu.MenuName.ToLowerInvariant().Contains(search)));
             }
 
             var list = query.ToList();
@@ -97,11 +108,25 @@ public class MenuService : BaseService, IMenuService
                 return ServiceResult<MenuResponseDto>.Conflict("A menu with this key already exists.");
             }
 
+            if (request.ParentMenuId == menuId)
+            {
+                return ServiceResult<MenuResponseDto>.BadRequest("A menu cannot be its own parent.");
+            }
+
+            if (request.ParentMenuId.HasValue && await _menuRepository.GetByIdAsync(request.ParentMenuId.Value) == null)
+            {
+                return ServiceResult<MenuResponseDto>.BadRequest("Selected parent menu was not found.");
+            }
+
             menu.MenuName = request.MenuName.Trim();
             menu.MenuKey = menuKey;
+            menu.ParentMenuId = request.ParentMenuId;
+            menu.IsSystemMenu = request.IsSystemMenu;
+            menu.DisplayOrder = request.DisplayOrder;
 
             await _menuRepository.UpdateAsync(menu);
-            return ServiceResult<MenuResponseDto>.Ok(MapToResponse(menu), "Menu updated successfully.");
+            var updated = await _menuRepository.GetByIdAsync(menu.MenuId) ?? menu;
+            return ServiceResult<MenuResponseDto>.Ok(MapToResponse(updated), "Menu updated successfully.");
         }, $"updating menu {menuId}");
 
     public Task<ServiceResult<bool>> UpdateMenuStatusAsync(
@@ -145,6 +170,10 @@ public class MenuService : BaseService, IMenuService
         MenuId = menu.MenuId,
         MenuName = menu.MenuName,
         MenuKey = menu.MenuKey,
+        ParentMenuId = menu.ParentMenuId,
+        ParentMenuName = menu.ParentMenu?.MenuName,
+        IsSystemMenu = menu.IsSystemMenu,
+        DisplayOrder = menu.DisplayOrder,
         IsActive = menu.IsActive,
         CreatedAt = menu.CreatedAt
     };

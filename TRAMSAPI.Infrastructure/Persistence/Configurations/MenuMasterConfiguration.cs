@@ -29,6 +29,24 @@ public class MenuMasterConfiguration : IEntityTypeConfiguration<MenuMaster>
                .IsUnique()
                .HasFilter("is_delete = false");
 
+        builder.Property(e => e.ParentMenuId)
+               .HasColumnName("parent_menu_id");
+
+        builder.HasIndex(e => e.ParentMenuId);
+
+        builder.HasOne(e => e.ParentMenu)
+               .WithMany(m => m.SubMenus)
+               .HasForeignKey(e => e.ParentMenuId)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(e => e.IsSystemMenu)
+               .HasColumnName("is_system_menu")
+               .HasDefaultValue(false);
+
+        builder.Property(e => e.DisplayOrder)
+               .HasColumnName("display_order")
+               .HasDefaultValue(0);
+
         builder.Property(e => e.IsActive)
                .HasColumnName("is_active")
                .HasDefaultValue(true);

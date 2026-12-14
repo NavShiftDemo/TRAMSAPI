@@ -7,7 +7,7 @@ public class RateCard : ISoftDeletable
 {
     public long RateCardId { get; set; }
     public long TenantId { get; set; }
-    public long VehicleId { get; set; }
+    public long? VehicleId { get; set; }
     public long? ImplementAssetId { get; set; }
     public UnitsType CalculationType_1 { get; set; }
     public UnitsType? CalculationType_2 { get; set; }

@@ -27,6 +27,10 @@ public static class DependencyInjection
                 {
                     b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
                     b.MigrationsHistoryTable("tb_trams_ef_migrations_history", "trams");
+                    b.EnableRetryOnFailure(
+                        maxRetryCount: 3,
+                        maxRetryDelay: TimeSpan.FromSeconds(5),
+                        errorCodesToAdd: null);
                 });
         });
 
@@ -46,6 +50,8 @@ public static class DependencyInjection
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
 
         // Infrastructure Services
+        services.AddSingleton<IAccountNumberProtector, AccountNumberProtector>();
+        services.AddScoped<IIfscLookupService, IfscLookupService>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IOtpNotificationService, EmailNotificationService>();
         services.AddScoped<ITranslationService, TranslationService>();

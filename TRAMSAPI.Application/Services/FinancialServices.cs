@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Financials;
@@ -8,11 +9,17 @@ namespace TRAMSAPI.Application.Services;
 
 public class AccountNumberService : BaseService, IAccountNumberService
 {
+    private static readonly Regex AccountDigitsRegex = new(@"^\d{6,20}$", RegexOptions.Compiled);
     private readonly IFinancialRepository _repo;
+    private readonly IAccountNumberProtector _protector;
 
-    public AccountNumberService(IFinancialRepository repo, ILogger<AccountNumberService> logger) : base(logger)
+    public AccountNumberService(
+        IFinancialRepository repo,
+        IAccountNumberProtector protector,
+        ILogger<AccountNumberService> logger) : base(logger)
     {
         _repo = repo;
+        _protector = protector;
     }
 
     public Task<ServiceResult<PagedResultDto<AccountNumberDto>>> GetAllAsync(long tenantId, long? userId, PaginationFilterDto filter, CancellationToken ct = default) =>
@@ -38,12 +45,18 @@ public class AccountNumberService : BaseService, IAccountNumberService
             if (!await _repo.UserExistsAsync(tenantId, request.UserId, ct))
                 return ServiceResult<AccountNumberDto>.NotFound($"User {request.UserId} not found.");
 
+            var digits = request.AccountNo.Trim();
+            if (!AccountDigitsRegex.IsMatch(digits))
+                return ServiceResult<AccountNumberDto>.BadRequest("Enter a valid account number (6-20 digits).");
+
+            var last4 = int.Parse(digits[^4..]);
+
             var entity = new AccountNumber
             {
                 TenantId = tenantId,
                 UserId = request.UserId,
-                AccountNo = request.AccountNo.Trim(),
-                Nonencrypted = request.Nonencrypted,
+                AccountNo = _protector.Encrypt(digits),
+                Nonencrypted = last4,
                 BankName = request.BankName.Trim(),
                 IFSC = request.IFSC.Trim().ToUpperInvariant(),
                 BranchName = request.BranchName.Trim(),
@@ -63,8 +76,16 @@ public class AccountNumberService : BaseService, IAccountNumberService
             if (entity == null)
                 return ServiceResult<AccountNumberDto>.NotFound($"Bank account {id} not found.");
 
-            entity.AccountNo = request.AccountNo.Trim();
-            entity.Nonencrypted = request.Nonencrypted;
+            if (!string.IsNullOrWhiteSpace(request.AccountNo))
+            {
+                var digits = request.AccountNo.Trim();
+                if (!AccountDigitsRegex.IsMatch(digits))
+                    return ServiceResult<AccountNumberDto>.BadRequest("Enter a valid account number (6-20 digits).");
+
+                entity.AccountNo = _protector.Encrypt(digits);
+                entity.Nonencrypted = int.Parse(digits[^4..]);
+            }
+
             entity.BankName = request.BankName.Trim();
             entity.IFSC = request.IFSC.Trim().ToUpperInvariant();
             entity.BranchName = request.BranchName.Trim();
@@ -86,13 +107,13 @@ public class AccountNumberService : BaseService, IAccountNumberService
             return ServiceResult<bool>.Ok(true, "Bank account deleted successfully.");
         }, $"deleting bank account {id}");
 
-    private static AccountNumberDto MapAccount(AccountNumber a) => new()
+    private AccountNumberDto MapAccount(AccountNumber a) => new()
     {
         AccountId = a.AccountId,
         TenantId = a.TenantId,
         UserId = a.UserId,
         UserName = a.User?.Name,
-        AccountNo = a.AccountNo,
+        AccountNo = _protector.Mask(a),
         Nonencrypted = a.Nonencrypted,
         BankName = a.BankName,
         IFSC = a.IFSC,

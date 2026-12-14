@@ -19,6 +19,17 @@ public class AccountNumberDto
     public DateTime CreatedAt { get; set; }
 }
 
+public class IfscLookupDto
+{
+    public string Ifsc { get; set; } = string.Empty;
+    public string Bank { get; set; } = string.Empty;
+    public string Branch { get; set; } = string.Empty;
+    public string? City { get; set; }
+    public string? District { get; set; }
+    public string? State { get; set; }
+    public string? Address { get; set; }
+}
+
 public class CreateAccountNumberRequest
 {
     public long TenantId { get; set; }
@@ -26,10 +37,10 @@ public class CreateAccountNumberRequest
     [Range(1, long.MaxValue)]
     public long UserId { get; set; }
 
-    [Required, MaxLength(50)]
+    [Required, RegularExpression(@"^\d{6,20}$", ErrorMessage = "Enter a valid account number (6-20 digits).")]
     public string AccountNo { get; set; } = string.Empty;
 
-    public int Nonencrypted { get; set; }
+    public int? Nonencrypted { get; set; }
 
     [Required, MaxLength(100)]
     public string BankName { get; set; } = string.Empty;
@@ -46,10 +57,10 @@ public class CreateAccountNumberRequest
 
 public class UpdateAccountNumberRequest
 {
-    [Required, MaxLength(50)]
-    public string AccountNo { get; set; } = string.Empty;
+    [RegularExpression(@"^\d{6,20}$", ErrorMessage = "Enter a valid account number (6-20 digits).")]
+    public string? AccountNo { get; set; }
 
-    public int Nonencrypted { get; set; }
+    public int? Nonencrypted { get; set; }
 
     [Required, MaxLength(100)]
     public string BankName { get; set; } = string.Empty;

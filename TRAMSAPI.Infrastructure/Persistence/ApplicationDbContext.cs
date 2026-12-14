@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -15,7 +16,8 @@ public class ApplicationDbContext : DbContext
     {
         nameof(User.PasswordHash),
         nameof(User.ProfileImage),
-        nameof(UserOtpVerification.OtpHash)
+        nameof(UserOtpVerification.OtpHash),
+        nameof(AccountNumber.AccountNo)
     };
 
     private readonly ICurrentUser? _currentUser;
@@ -84,6 +86,9 @@ public class ApplicationDbContext : DbContext
 
         // Seed initial Tenant, Developer Role, Admin User and UserRoleMapping
         UserSeedData.Seed(modelBuilder);
+
+        // Seed hierarchical Menus, Actions, MenuActionMappings, and default Owner permissions
+        MenuSeedData.Seed(modelBuilder);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -306,6 +311,81 @@ public class ApplicationDbContext : DbContext
         }
 
         return AuditActionType.UPDATE;
+    }
+
+    internal Task<string> GenerateNextTenantCodeAsync(CancellationToken ct = default) =>
+        GenerateNextCodeAsync(
+            scope: 1,
+            tenantId: 0,
+            prefix: "TNT-",
+            () => TenantMasters
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(t => t.TenantCode.ToUpper().StartsWith("TNT-"))
+                .Select(t => t.TenantCode),
+            ct);
+
+    internal Task<string> GenerateNextJobKeyAsync(long tenantId, CancellationToken ct = default) =>
+        GenerateNextCodeAsync(
+            scope: 2,
+            tenantId,
+            prefix: "JOB-",
+            () => Jobs
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(j => j.TenantId == tenantId && j.JobKey.ToUpper().StartsWith("JOB-"))
+                .Select(j => j.JobKey),
+            ct);
+
+    internal Task<string> GenerateNextImplementCodeAsync(long tenantId, CancellationToken ct = default) =>
+        GenerateNextCodeAsync(
+            scope: 3,
+            tenantId,
+            prefix: "IMP-",
+            () => ImplementAssets
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(a => a.TenantId == tenantId && a.ImplementCode.ToUpper().StartsWith("IMP-"))
+                .Select(a => a.ImplementCode),
+            ct);
+
+    private async Task<string> GenerateNextCodeAsync(
+        int scope,
+        long tenantId,
+        string prefix,
+        Func<IQueryable<string>> queryFactory,
+        CancellationToken ct)
+    {
+        // Transaction-level advisory lock serializes code allocation per entity scope and tenantId without DB table changes.
+        var lockKey = unchecked(((long)scope << 48) | (tenantId & 0x0000_FFFF_FFFF_FFFFL));
+        await Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({lockKey});", ct);
+
+        var existingCodes = await queryFactory().ToListAsync(ct);
+        return FormatNextSequentialCode(existingCodes, prefix);
+    }
+
+    private static string FormatNextSequentialCode(IEnumerable<string> existingCodes, string prefix)
+    {
+        long max = 0;
+        var prefixLength = prefix.Length;
+
+        foreach (var code in existingCodes)
+        {
+            if (string.IsNullOrEmpty(code) ||
+                !code.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            // NumberStyles.None matches ASCII digits only so legacy timestamp or GUID values are skipped.
+            if (long.TryParse(code.AsSpan(prefixLength), NumberStyles.None, CultureInfo.InvariantCulture, out var sequence) &&
+                sequence > max)
+            {
+                max = sequence;
+            }
+        }
+
+        return $"{prefix}{(max + 1).ToString("D4", CultureInfo.InvariantCulture)}";
     }
 
     private sealed class PendingAuditEntry

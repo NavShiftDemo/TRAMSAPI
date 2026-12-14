@@ -34,6 +34,17 @@ public interface IFinancialRepository
     Task<PagedResultDto<DriverPayrollReportRowDto>> GetDriverPayrollReportAsync(long tenantId, ReportFilterDto filter, CancellationToken ct = default);
 }
 
+public interface IIfscLookupService
+{
+    Task<ServiceResult<IfscLookupDto>> LookupAsync(string ifsc, CancellationToken ct = default);
+}
+
+public interface IAccountNumberProtector
+{
+    string Encrypt(string plainAccountNo);
+    string Mask(AccountNumber account);
+}
+
 public interface IAccountNumberService
 {
     Task<ServiceResult<PagedResultDto<AccountNumberDto>>> GetAllAsync(long tenantId, long? userId, PaginationFilterDto filter, CancellationToken ct = default);
