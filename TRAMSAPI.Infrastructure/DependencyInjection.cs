@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Infrastructure.Persistence;
 using TRAMSAPI.Infrastructure.Repositories;
@@ -15,14 +16,33 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        var rawConnectionString = configuration.GetConnectionString("DefaultConnection");
+        var csBuilder = new NpgsqlConnectionStringBuilder(rawConnectionString)
+        {
+            Pooling = true,
+            MinPoolSize = 3,
+            MaxPoolSize = 50,
+            ConnectionIdleLifetime = 300,
+            ConnectionPruningInterval = 15,
+            KeepAlive = 30,
+            NoResetOnClose = true,
+            Timeout = 30,
+            CommandTimeout = 30
+        };
+
+        var dataSource = new NpgsqlDataSourceBuilder(csBuilder.ConnectionString).Build();
+        services.AddSingleton(dataSource);
 
         services.AddMemoryCache();
+
+        services.AddSingleton<BackgroundWriteService>();
+        services.AddSingleton<IBackgroundWriteQueue>(sp => sp.GetRequiredService<BackgroundWriteService>());
+        services.AddSingleton<DatabaseWarmupService>();
 
         services.AddDbContext<ApplicationDbContext>(options =>
         {
             options.UseNpgsql(
-                connectionString,
+                dataSource,
                 b =>
                 {
                     b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);

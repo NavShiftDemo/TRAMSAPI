@@ -19,6 +19,10 @@ public class JobPaymentConfiguration : IEntityTypeConfiguration<JobPayment>
                .HasColumnName("tenant_id")
                .IsRequired();
 
+        builder.Property(e => e.JobId)
+               .HasColumnName("job_id")
+               .IsRequired();
+
         builder.Property(e => e.JobKey)
                .HasColumnName("job_key")
                .HasMaxLength(100)
@@ -54,10 +58,27 @@ public class JobPaymentConfiguration : IEntityTypeConfiguration<JobPayment>
         builder.Property(e => e.UpdatedBy)
                .HasColumnName("updated_by");
 
+        builder.HasOne(e => e.Job)
+               .WithMany(j => j.JobPayments)
+               .HasForeignKey(e => e.JobId)
+               .OnDelete(DeleteBehavior.Restrict);
+
         builder.Property(e => e.IsDelete)
                .HasColumnName("is_delete")
                .HasDefaultValue(false)
                .IsRequired();
+
+        builder.HasIndex(e => new { e.TenantId, e.JobId })
+               .HasDatabaseName("ix_tb_trams_job_payment_tenant_job")
+               .HasFilter("is_delete = false");
+
+        builder.HasIndex(e => new { e.TenantId, e.JobKey })
+               .HasDatabaseName("ix_tb_trams_job_payment_tenant_job_key")
+               .HasFilter("is_delete = false");
+
+        builder.HasIndex(e => new { e.TenantId, e.SettlementStatus })
+               .HasDatabaseName("ix_tb_trams_job_payment_tenant_status")
+               .HasFilter("is_delete = false");
 
         builder.HasQueryFilter(e => !e.IsDelete);
     }

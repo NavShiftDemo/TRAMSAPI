@@ -23,6 +23,7 @@ public class AuthService : BaseService, IAuthService
     private readonly IOtpNotificationService _notificationService;
     private readonly ICurrentUser _currentUser;
     private readonly IMemoryCache _memoryCache;
+    private readonly IBackgroundWriteQueue? _backgroundWriteQueue;
     private readonly string _resetTokenSecret;
 
     public AuthService(
@@ -32,13 +33,15 @@ public class AuthService : BaseService, IAuthService
         ICurrentUser currentUser,
         IMemoryCache memoryCache,
         IConfiguration configuration,
-        ILogger<AuthService> logger) : base(logger)
+        ILogger<AuthService> logger,
+        IBackgroundWriteQueue? backgroundWriteQueue = null) : base(logger)
     {
         _authRepository = authRepository;
         _jwtTokenGenerator = jwtTokenGenerator;
         _notificationService = notificationService;
         _currentUser = currentUser;
         _memoryCache = memoryCache;
+        _backgroundWriteQueue = backgroundWriteQueue;
         _resetTokenSecret = configuration["JwtSettings:ResetTokenSecret"]
             ?? configuration["JwtSettings:Secret"]
             ?? "TRAMS_RESET_PWD_SECRET_SALT_2026_DEFAULT";
@@ -375,6 +378,8 @@ public class AuthService : BaseService, IAuthService
             return ServiceResult<bool>.Ok(true, "Password updated successfully.");
         }, "changing password");
 
+    private sealed record CachedAllowedMenus(long CatalogVersion, List<AllowedMenuDto> Menus);
+
     private async Task<List<AllowedMenuDto>> GetOrCacheAllowedMenusAsync(
         long tenantId,
         long userId,
@@ -383,18 +388,21 @@ public class AuthService : BaseService, IAuthService
         bool isSystemUser,
         CancellationToken cancellationToken)
     {
+        var catalogVersion = VersionedCacheHelper.GetMenuCatalogVersion(_memoryCache);
         var cacheKey = CacheKeys.UserAllowedMenus(tenantId, userId);
-        if (_memoryCache.TryGetValue(cacheKey, out List<AllowedMenuDto>? cached) && cached != null)
+        if (_memoryCache.TryGetValue(cacheKey, out CachedAllowedMenus? cached) &&
+            cached != null &&
+            cached.CatalogVersion == catalogVersion)
         {
-            return cached;
+            return cached.Menus;
         }
 
         var menus = await _authRepository.GetAllowedMenusAsync(userId, tenantId, roleIds, roleNames, isSystemUser, cancellationToken);
-        _memoryCache.Set(cacheKey, menus, TimeSpan.FromMinutes(5));
+        _memoryCache.Set(cacheKey, new CachedAllowedMenus(catalogVersion, menus), TimeSpan.FromMinutes(5));
         return menus;
     }
 
-    private async Task RecordHistoryAsync(
+    private Task RecordHistoryAsync(
         long? tenantId,
         long? userId,
         EventType eventType,
@@ -412,7 +420,13 @@ public class AuthService : BaseService, IAuthService
             DeviceInfo = deviceInfo
         };
 
-        await _authRepository.RecordLoginHistoryAsync(history, cancellationToken);
+        if (_backgroundWriteQueue != null)
+        {
+            _backgroundWriteQueue.EnqueueLoginHistory(history);
+            return Task.CompletedTask;
+        }
+
+        return _authRepository.RecordLoginHistoryAsync(history, cancellationToken);
     }
 
     private string GenerateResetToken(long userId, long otpId)

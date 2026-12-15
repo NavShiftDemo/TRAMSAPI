@@ -1,7 +1,9 @@
+using System.IO.Compression;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Any;
@@ -13,6 +15,7 @@ using TRAMSAPI.Application.Serialization;
 using TRAMSAPI.Infrastructure;
 using TRAMSAPI.Infrastructure.Persistence;
 using TRAMSAPI.Web.Common;
+using TRAMSAPI.Web.HostedServices;
 using TRAMSAPI.Web.Middleware;
 using TRAMSAPI.Web.Serialization;
 
@@ -51,6 +54,26 @@ builder.Services.AddControllers(options =>
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Converters.Add(new DateOnlyJsonConverter());
+});
+
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(new[]
+    {
+        "application/json",
+        "text/json"
+    });
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
+builder.Services.Configure<GzipCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
 });
 
 builder.Services.AddCors(options =>
@@ -105,6 +128,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
+builder.Services.AddHostedService<BackgroundAuditHostedService>();
+builder.Services.AddHostedService<DatabaseWarmupHostedService>();
 
 // Configure Rate Limiting (Protects Login from brute force attacks)
 builder.Services.AddRateLimiter(options =>
@@ -195,9 +220,10 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
-// 1. CORS must run before HTTPS redirection, exception handling, rate limiting, and auth
+// 1. CORS must run before HTTPS redirection, compression, exception handling, rate limiting, and auth
 //    so preflight (OPTIONS) and error responses always carry CORS headers.
 app.UseCors("AllowAll");
+app.UseResponseCompression();
 
 // 2. Global Exception Middleware & Standardized Empty Error Responses (404/405/415)
 app.UseMiddleware<GlobalExceptionMiddleware>();
@@ -253,20 +279,25 @@ app.UseMiddleware<ActiveAccountValidationMiddleware>();
 app.UseAuthorization();
 
 // Health check endpoint to verify database connectivity and seed data
-app.MapGet("/api/health", async (ApplicationDbContext db) =>
+app.MapGet("/api/health", async (ApplicationDbContext db, CancellationToken ct) =>
 {
-    var canConnect = await db.Database.CanConnectAsync();
-    var tableCount = await db.TablesList.CountAsync();
-    var adminUser = await db.Users
-        .Select(u => new { u.UserId, u.Name, u.Email, u.IsActive })
-        .FirstOrDefaultAsync();
+    var snapshot = await db.TablesList
+        .AsNoTracking()
+        .Select(t => new
+        {
+            TableCount = db.TablesList.Count(),
+            AdminUser = db.Users
+                .Select(u => new { u.UserId, u.Name, u.Email, u.IsActive })
+                .FirstOrDefault()
+        })
+        .FirstOrDefaultAsync(ct);
 
     return Results.Ok(new
     {
         status = "Healthy",
-        databaseConnected = canConnect,
-        totalTablesSeeded = tableCount,
-        seededAdminUser = adminUser
+        databaseConnected = true,
+        totalTablesSeeded = snapshot?.TableCount ?? 0,
+        seededAdminUser = snapshot?.AdminUser
     });
 })
 .WithName("HealthCheck")

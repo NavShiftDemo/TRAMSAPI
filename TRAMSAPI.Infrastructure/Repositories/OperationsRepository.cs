@@ -25,9 +25,10 @@ public class OperationsRepository : IOperationsRepository
     {
         var query = _context.RateCards
             .AsNoTracking()
-            .Include(r => r.Vehicle)
-            .Include(r => r.ImplementAsset)
             .Where(r => r.TenantId == tenantId);
+
+        if (filter.VehicleTypeId.HasValue)
+            query = query.Where(r => r.VehicleTypeId == filter.VehicleTypeId.Value);
 
         if (filter.VehicleId.HasValue)
             query = query.Where(r => r.VehicleId == filter.VehicleId.Value);
@@ -35,23 +36,68 @@ public class OperationsRepository : IOperationsRepository
         if (filter.ImplementAssetId.HasValue)
             query = query.Where(r => r.ImplementAssetId == filter.ImplementAssetId.Value);
 
+        if (filter.CustomerId.HasValue)
+            query = query.Where(r => r.CustomerId == filter.CustomerId.Value);
+
+        if (filter.IsActive.HasValue)
+            query = query.Where(r => r.IsActive == filter.IsActive.Value);
+
         if (filter.NormalizedSearch is { } s)
         {
             query = query.Where(r =>
+                r.RateCardName.ToLower().Contains(s) ||
                 (r.Description != null && r.Description.ToLower().Contains(s)) ||
+                (r.VehicleType != null && r.VehicleType.TypeName.ToLower().Contains(s)) ||
                 (r.Vehicle != null && r.Vehicle.VehicleNumber.ToLower().Contains(s)) ||
                 (r.ImplementAsset != null && (r.ImplementAsset.ImplementCode.ToLower().Contains(s) ||
                                               (r.ImplementAsset.Name != null && r.ImplementAsset.Name.ToLower().Contains(s)))));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(r => r.CreatedAt)
+            .ThenByDescending(r => r.RateCardId)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(r => new RateCard
+            {
+                RateCardId = r.RateCardId,
+                TenantId = r.TenantId,
+                RateCardName = r.RateCardName,
+                VehicleTypeId = r.VehicleTypeId,
+                VehicleId = r.VehicleId,
+                ImplementAssetId = r.ImplementAssetId,
+                CustomerId = r.CustomerId,
+                WaitingChargePerHour = r.WaitingChargePerHour,
+                IsActive = r.IsActive,
+                Description = r.Description,
+                CreatedAt = r.CreatedAt,
+                UpdatedAt = r.UpdatedAt,
+                VehicleType = r.VehicleType == null ? null : new VehicleType { VehicleTypeId = r.VehicleType.VehicleTypeId, TypeName = r.VehicleType.TypeName },
+                Vehicle = r.Vehicle == null ? null : new Vehicle { VehicleId = r.Vehicle.VehicleId, VehicleNumber = r.Vehicle.VehicleNumber },
+                ImplementAsset = r.ImplementAsset == null ? null : new ImplementAsset
+                {
+                    ImplementAssetId = r.ImplementAsset.ImplementAssetId,
+                    ImplementCode = r.ImplementAsset.ImplementCode,
+                    Name = r.ImplementAsset.Name
+                },
+                Items = r.Items
+                    .OrderBy(i => i.ChargeType)
+                    .ThenBy(i => i.RateCardItemId)
+                    .Select(i => new RateCardItem
+                    {
+                        RateCardItemId = i.RateCardItemId,
+                        TenantId = i.TenantId,
+                        RateCardId = i.RateCardId,
+                        ChargeType = i.ChargeType,
+                        UnitType = i.UnitType,
+                        UnitRate = i.UnitRate,
+                        MinUnits = i.MinUnits,
+                        IsMandatory = i.IsMandatory
+                    })
+                    .ToList()
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<RateCard?> GetRateCardByIdAsync(long tenantId, long id, bool asNoTracking = false, CancellationToken ct = default)
@@ -61,8 +107,10 @@ public class OperationsRepository : IOperationsRepository
             query = query.AsNoTracking();
 
         return query
+            .Include(r => r.VehicleType)
             .Include(r => r.Vehicle)
             .Include(r => r.ImplementAsset)
+            .Include(r => r.Items)
             .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.RateCardId == id, ct);
     }
 
@@ -73,74 +121,272 @@ public class OperationsRepository : IOperationsRepository
         return (await GetRateCardByIdAsync(entity.TenantId, entity.RateCardId, asNoTracking: true, ct))!;
     }
 
-    public async Task UpdateRateCardAsync(RateCard entity, CancellationToken ct = default)
+    public async Task UpdateRateCardAsync(RateCard entity, IReadOnlyList<RateCardItem>? replaceItems = null, CancellationToken ct = default)
     {
+        if (replaceItems != null)
+        {
+            await _context.ExecuteInTransactionAsync(async token =>
+            {
+                foreach (var oldItem in entity.Items.ToList())
+                {
+                    oldItem.IsDelete = true;
+                }
+
+                foreach (var newItem in replaceItems)
+                {
+                    entity.Items.Add(newItem);
+                }
+
+                await _context.SaveChangesAsync(token);
+            }, ct);
+            return;
+        }
+
         _context.RateCards.Update(entity);
         await _context.SaveChangesAsync(ct);
     }
 
-    // ── Jobs ──────────────────────────────────────────────────────────────────
-    public async Task<(IReadOnlyList<Job> Items, int TotalCount)> GetPagedJobsAsync(
-        long tenantId,
-        JobFilterDto filter,
-        CancellationToken ct = default)
+    // ── Jobs & Multi-Vehicle Logs ─────────────────────────────────────────────
+    private IQueryable<Job> BuildFilteredJobsQuery(long tenantId, JobFilterDto filter)
     {
         var query = _context.Jobs
             .AsNoTracking()
-            .Include(j => j.Vehicle)
-            .Include(j => j.ImplementAsset)
-            .Include(j => j.RateCard)
-            .Include(j => j.Driver)
-            .Include(j => j.AdditionalJobs)
             .Where(j => j.TenantId == tenantId);
 
         if (filter.VehicleId.HasValue)
-            query = query.Where(j => j.VehicleId == filter.VehicleId.Value);
+            query = query.Where(j => j.VehicleLogs.Any(l => l.VehicleId == filter.VehicleId.Value));
 
         if (filter.ImplementAssetId.HasValue)
-            query = query.Where(j => j.ImplementAssetId == filter.ImplementAssetId.Value);
+            query = query.Where(j => j.VehicleLogs.Any(l => l.ImplementAssetId == filter.ImplementAssetId.Value));
 
         if (filter.DriverId.HasValue)
-            query = query.Where(j => j.DriverId == filter.DriverId.Value);
+            query = query.Where(j => j.VehicleLogs.Any(l => l.CrewAssignments.Any(c => c.UserId == filter.DriverId.Value)));
 
         if (filter.CustomerId.HasValue)
             query = query.Where(j => j.CustomerId == filter.CustomerId.Value);
 
+        if (filter.JobStatus.HasValue)
+            query = query.Where(j => j.JobStatus == filter.JobStatus.Value);
+
         if (filter.FromDate.HasValue)
-            query = query.Where(j => j.CreatedAt >= DateTime.SpecifyKind(filter.FromDate.Value, DateTimeKind.Utc));
+        {
+            var fromDate = DateOnly.FromDateTime(filter.FromDate.Value);
+            query = query.Where(j => j.JobStartDate >= fromDate);
+        }
 
         if (filter.ToDate.HasValue)
         {
-            var rawTo = filter.ToDate.Value;
-            var effectiveTo = rawTo.TimeOfDay == TimeSpan.Zero
-                ? rawTo.Date.AddDays(1).AddTicks(-1)
-                : rawTo;
-            query = query.Where(j => j.CreatedAt <= DateTime.SpecifyKind(effectiveTo, DateTimeKind.Utc));
+            var toDate = DateOnly.FromDateTime(filter.ToDate.Value);
+            query = query.Where(j => j.JobStartDate <= toDate);
         }
 
         if (filter.NormalizedSearch is { } s)
         {
             query = query.Where(j =>
                 j.JobKey.ToLower().Contains(s) ||
-                (j.Vehicle != null && j.Vehicle.VehicleNumber.ToLower().Contains(s)) ||
-                (j.ImplementAsset != null && (j.ImplementAsset.ImplementCode.ToLower().Contains(s) ||
-                                              (j.ImplementAsset.Name != null && j.ImplementAsset.Name.ToLower().Contains(s)))) ||
-                (j.Driver != null && j.Driver.Name.ToLower().Contains(s)) ||
+                (j.WorkLocation != null && j.WorkLocation.ToLower().Contains(s)) ||
+                (j.Notes != null && j.Notes.ToLower().Contains(s)) ||
+                j.VehicleLogs.Any(l =>
+                    (l.Vehicle != null && l.Vehicle.VehicleNumber.ToLower().Contains(s)) ||
+                    (l.ImplementAsset != null && (l.ImplementAsset.ImplementCode.ToLower().Contains(s) ||
+                                                  (l.ImplementAsset.Name != null && l.ImplementAsset.Name.ToLower().Contains(s)))) ||
+                    l.CrewAssignments.Any(c => c.User != null && c.User.Name.ToLower().Contains(s))) ||
                 _context.Users.Any(u =>
                     u.TenantId == tenantId &&
                     u.UserId == j.CustomerId &&
                     u.Name.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
-            .OrderByDescending(j => j.CreatedAt)
+        return query;
+    }
+
+    public async Task<(IReadOnlyList<JobDto> Items, int TotalCount)> GetPagedJobDtosAsync(
+        long tenantId,
+        JobFilterDto filter,
+        CancellationToken ct = default)
+    {
+        var query = BuildFilteredJobsQuery(tenantId, filter);
+
+        var pagedHeadersQuery = query
+            .OrderByDescending(j => j.JobStartDate)
             .ThenByDescending(j => j.JobId)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
+            .Select(j => new JobHeaderProjection
+            {
+                JobId = j.JobId,
+                TenantId = j.TenantId,
+                JobKey = j.JobKey,
+                CustomerId = j.CustomerId,
+                CustomerName = _context.Users
+                    .Where(u => u.TenantId == tenantId && u.UserId == j.CustomerId)
+                    .Select(u => u.Name)
+                    .FirstOrDefault(),
+                JobStartDate = j.JobStartDate,
+                JobEndDate = j.JobEndDate,
+                WorkLocation = j.WorkLocation,
+                JobStatus = j.JobStatus,
+                SubtotalAmount = j.SubtotalAmount,
+                AdditionalAmount = j.AdditionalAmount,
+                TotalAmount = j.TotalAmount,
+                Notes = j.Notes,
+                CreatedAt = j.CreatedAt,
+                UpdatedAt = j.UpdatedAt
+            });
+
+        var (headers, total) = await PagedQueryHelper.ExecutePagedAsync(query, pagedHeadersQuery, filter.NormalizedPageNumber, ct);
+        if (headers.Count == 0)
+            return (Array.Empty<JobDto>(), total);
+
+        var jobIds = headers.Select(h => h.JobId).ToList();
+        var logsByJob = await LoadVehicleLogDtosByJobIdsAsync(tenantId, jobIds, ct);
+
+        var dtos = headers.Select(h => BuildJobDto(h, logsByJob.GetValueOrDefault(h.JobId) ?? Array.Empty<JobVehicleLogDto>())).ToList();
+        return (dtos, total);
+    }
+
+    public async Task<JobDto?> GetJobDtoByIdAsync(long tenantId, long id, CancellationToken ct = default)
+    {
+        var header = await _context.Jobs
+            .AsNoTracking()
+            .Where(j => j.TenantId == tenantId && j.JobId == id)
+            .Select(j => new JobHeaderProjection
+            {
+                JobId = j.JobId,
+                TenantId = j.TenantId,
+                JobKey = j.JobKey,
+                CustomerId = j.CustomerId,
+                CustomerName = _context.Users
+                    .Where(u => u.TenantId == tenantId && u.UserId == j.CustomerId)
+                    .Select(u => u.Name)
+                    .FirstOrDefault(),
+                JobStartDate = j.JobStartDate,
+                JobEndDate = j.JobEndDate,
+                WorkLocation = j.WorkLocation,
+                JobStatus = j.JobStatus,
+                SubtotalAmount = j.SubtotalAmount,
+                AdditionalAmount = j.AdditionalAmount,
+                TotalAmount = j.TotalAmount,
+                Notes = j.Notes,
+                CreatedAt = j.CreatedAt,
+                UpdatedAt = j.UpdatedAt
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (header == null)
+            return null;
+
+        var logsByJob = await LoadVehicleLogDtosByJobIdsAsync(tenantId, [id], ct);
+        return BuildJobDto(header, logsByJob.GetValueOrDefault(id) ?? Array.Empty<JobVehicleLogDto>());
+    }
+
+    private async Task<Dictionary<long, IReadOnlyList<JobVehicleLogDto>>> LoadVehicleLogDtosByJobIdsAsync(
+        long tenantId,
+        IReadOnlyCollection<long> jobIds,
+        CancellationToken ct)
+    {
+        var logs = await _context.JobVehicleLogs
+            .AsNoTracking()
+            .Where(l => l.TenantId == tenantId && jobIds.Contains(l.JobId))
+            .OrderBy(l => l.WorkDate)
+            .ThenBy(l => l.JobVehicleLogId)
+            .Select(l => new JobVehicleLogDto
+            {
+                JobVehicleLogId = l.JobVehicleLogId,
+                TenantId = l.TenantId,
+                JobId = l.JobId,
+                WorkDate = l.WorkDate,
+                VehicleId = l.VehicleId,
+                VehicleNumber = l.Vehicle != null ? l.Vehicle.VehicleNumber : null,
+                ImplementAssetId = l.ImplementAssetId,
+                ImplementCode = l.ImplementAsset != null ? l.ImplementAsset.ImplementCode : null,
+                ImplementName = l.ImplementAsset != null ? l.ImplementAsset.Name : null,
+                RateCardId = l.RateCardId,
+                RateCardName = l.RateCard != null ? l.RateCard.RateCardName : null,
+                StartReading = l.StartReading,
+                EndReading = l.EndReading,
+                StartTime = l.StartTime,
+                EndTime = l.EndTime,
+                LineTotalAmount = l.LineTotalAmount,
+                Remarks = l.Remarks,
+                CreatedAt = l.CreatedAt,
+                BillingItems = l.BillingItems
+                    .OrderBy(b => b.JobBillingItemId)
+                    .Select(b => new JobBillingItemDto
+                    {
+                        JobBillingItemId = b.JobBillingItemId,
+                        TenantId = b.TenantId,
+                        JobVehicleLogId = b.JobVehicleLogId,
+                        ChargeType = b.ChargeType,
+                        UnitType = b.UnitType,
+                        Quantity = b.Quantity,
+                        RatePerUnit = b.RatePerUnit,
+                        Amount = b.Amount,
+                        Description = b.Description
+                    })
+                    .ToList(),
+                CrewAssignments = l.CrewAssignments
+                    .OrderBy(c => c.CrewRoleType)
+                    .ThenBy(c => c.JobCrewId)
+                    .Select(c => new JobCrewAssignmentDto
+                    {
+                        JobCrewId = c.JobCrewId,
+                        TenantId = c.TenantId,
+                        JobVehicleLogId = c.JobVehicleLogId,
+                        UserId = c.UserId,
+                        UserName = c.User != null ? c.User.Name : null,
+                        CrewRoleType = c.CrewRoleType,
+                        SalaryConfigId = c.SalaryConfigId,
+                        EarnedAmount = c.EarnedAmount,
+                        BataAllowance = c.BataAllowance,
+                        IsSettled = c.IsSettled,
+                        CreatedAt = c.CreatedAt
+                    })
+                    .ToList()
+            })
             .ToListAsync(ct);
 
-        return (items, totalCount);
+        return logs
+            .GroupBy(l => l.JobId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<JobVehicleLogDto>)g.ToList());
+    }
+
+    private static JobDto BuildJobDto(JobHeaderProjection h, IReadOnlyList<JobVehicleLogDto> logs)
+    {
+        var vehicles = logs
+            .Select(l => string.IsNullOrWhiteSpace(l.ImplementCode)
+                ? (l.VehicleNumber ?? $"Vehicle #{l.VehicleId}")
+                : $"{l.VehicleNumber ?? $"Vehicle #{l.VehicleId}"} + {l.ImplementCode}")
+            .Distinct()
+            .ToList();
+
+        var crew = logs
+            .SelectMany(l => l.CrewAssignments)
+            .Select(c => $"{c.UserName ?? $"User #{c.UserId}"} ({c.CrewRoleType})")
+            .Distinct()
+            .ToList();
+
+        return new JobDto
+        {
+            JobId = h.JobId,
+            TenantId = h.TenantId,
+            JobKey = h.JobKey,
+            CustomerId = h.CustomerId,
+            CustomerName = h.CustomerName,
+            JobStartDate = h.JobStartDate,
+            JobEndDate = h.JobEndDate,
+            WorkLocation = h.WorkLocation,
+            JobStatus = h.JobStatus,
+            SubtotalAmount = h.SubtotalAmount,
+            AdditionalAmount = h.AdditionalAmount,
+            TotalAmount = h.TotalAmount,
+            Notes = h.Notes,
+            VehicleSummary = vehicles.Count > 0 ? string.Join(", ", vehicles) : null,
+            CrewSummary = crew.Count > 0 ? string.Join(", ", crew) : null,
+            VehicleLogs = logs,
+            CreatedAt = h.CreatedAt,
+            UpdatedAt = h.UpdatedAt
+        };
     }
 
     public Task<Job?> GetJobByIdAsync(long tenantId, long id, bool asNoTracking = false, CancellationToken ct = default)
@@ -150,22 +396,27 @@ public class OperationsRepository : IOperationsRepository
             query = query.AsNoTracking();
 
         return query
-            .Include(j => j.Vehicle)
-            .Include(j => j.ImplementAsset)
-            .Include(j => j.RateCard)
-            .Include(j => j.Driver)
+            .Include(j => j.VehicleLogs)
+                .ThenInclude(l => l.BillingItems)
+            .Include(j => j.VehicleLogs)
+                .ThenInclude(l => l.CrewAssignments)
             .Include(j => j.AdditionalJobs)
             .FirstOrDefaultAsync(j => j.TenantId == tenantId && j.JobId == id, ct);
     }
 
-    public Task<bool> JobKeyExistsAsync(long tenantId, string jobKey, long? excludeJobId = null, CancellationToken ct = default)
+    public Task<Job?> GetJobByKeyAsync(long tenantId, string jobKey, CancellationToken ct = default)
     {
         var norm = jobKey.Trim().ToUpperInvariant();
-        return _context.Jobs.AnyAsync(j =>
-            j.TenantId == tenantId &&
-            j.JobKey.ToUpper() == norm &&
-            (!excludeJobId.HasValue || j.JobId != excludeJobId.Value), ct);
+        return _context.Jobs
+            .AsNoTracking()
+            .FirstOrDefaultAsync(j => j.TenantId == tenantId && j.JobKey.ToUpper() == norm, ct);
     }
+
+    public Task<bool> JobExistsAsync(long tenantId, long jobId, CancellationToken ct = default) =>
+        _context.Jobs.AnyAsync(j => j.TenantId == tenantId && j.JobId == jobId, ct);
+
+    public Task<bool> JobVehicleLogBelongsToJobAsync(long tenantId, long jobId, long jobVehicleLogId, CancellationToken ct = default) =>
+        _context.JobVehicleLogs.AnyAsync(l => l.TenantId == tenantId && l.JobId == jobId && l.JobVehicleLogId == jobVehicleLogId, ct);
 
     public async Task<Job> AddJobAsync(Job entity, CancellationToken ct = default)
     {
@@ -177,12 +428,74 @@ public class OperationsRepository : IOperationsRepository
             await _context.SaveChangesAsync(token);
         }, ct);
 
-        return (await GetJobByIdAsync(entity.TenantId, entity.JobId, asNoTracking: true, ct))!;
+        return entity;
     }
 
-    public async Task UpdateJobAsync(Job entity, CancellationToken ct = default)
+    public async Task UpdateJobAsync(Job entity, IReadOnlyList<JobVehicleLog>? newLogs = null, CancellationToken ct = default)
     {
+        if (newLogs != null)
+        {
+            await _context.ExecuteInTransactionAsync(async token =>
+            {
+                foreach (var oldLog in entity.VehicleLogs.ToList())
+                {
+                    oldLog.IsDelete = true;
+                    foreach (var bi in oldLog.BillingItems) bi.IsDelete = true;
+                    foreach (var ca in oldLog.CrewAssignments) ca.IsDelete = true;
+                }
+
+                foreach (var newLog in newLogs)
+                {
+                    newLog.JobId = entity.JobId;
+                    entity.VehicleLogs.Add(newLog);
+                }
+
+                await _context.SaveChangesAsync(token);
+            }, ct);
+            return;
+        }
+
         _context.Jobs.Update(entity);
+        await _context.SaveChangesAsync(ct);
+    }
+
+    public async Task SoftDeleteJobAsync(Job entity, CancellationToken ct = default)
+    {
+        entity.IsDelete = true;
+        foreach (var log in entity.VehicleLogs)
+        {
+            log.IsDelete = true;
+            foreach (var bi in log.BillingItems) bi.IsDelete = true;
+            foreach (var ca in log.CrewAssignments) ca.IsDelete = true;
+        }
+
+        foreach (var add in entity.AdditionalJobs)
+        {
+            add.IsDelete = true;
+        }
+
+        _context.Jobs.Update(entity);
+        await _context.SaveChangesAsync(ct);
+    }
+
+    public async Task RecalculateJobTotalsAsync(long tenantId, long jobId, CancellationToken ct = default)
+    {
+        var job = await _context.Jobs.FirstOrDefaultAsync(j => j.TenantId == tenantId && j.JobId == jobId, ct);
+        if (job == null) return;
+
+        var subtotal = await _context.JobVehicleLogs
+            .Where(l => l.TenantId == tenantId && l.JobId == jobId)
+            .SumAsync(l => (decimal?)l.LineTotalAmount, ct) ?? 0m;
+
+        var additional = await _context.AdditionalJobs
+            .Where(a => a.TenantId == tenantId && a.JobId == jobId)
+            .SumAsync(a => (decimal?)a.Amount, ct) ?? 0m;
+
+        job.SubtotalAmount = subtotal;
+        job.AdditionalAmount = additional;
+        job.TotalAmount = subtotal + additional;
+        job.UpdatedAt = DateTime.UtcNow;
+
         await _context.SaveChangesAsync(ct);
     }
 
@@ -196,6 +509,8 @@ public class OperationsRepository : IOperationsRepository
         var query = _context.AdditionalJobs
             .AsNoTracking()
             .Include(a => a.Job)
+            .Include(a => a.JobVehicleLog)
+                .ThenInclude(l => l!.Vehicle)
             .Where(a => a.TenantId == tenantId);
 
         if (jobId.HasValue)
@@ -208,19 +523,38 @@ public class OperationsRepository : IOperationsRepository
                 (a.Job != null && a.Job.JobKey.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(a => a.WaitingStartTime)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(a => new AdditionalJob
+            {
+                WaitingId = a.WaitingId,
+                TenantId = a.TenantId,
+                JobId = a.JobId,
+                JobVehicleLogId = a.JobVehicleLogId,
+                WaitingStartTime = a.WaitingStartTime,
+                WaitingEndTime = a.WaitingEndTime,
+                Amount = a.Amount,
+                Reason = a.Reason,
+                CreatedAt = a.CreatedAt,
+                Job = a.Job == null ? null : new Job { JobId = a.Job.JobId, JobKey = a.Job.JobKey },
+                JobVehicleLog = a.JobVehicleLog == null ? null : new JobVehicleLog
+                {
+                    JobVehicleLogId = a.JobVehicleLog.JobVehicleLogId,
+                    WorkDate = a.JobVehicleLog.WorkDate,
+                    Vehicle = a.JobVehicleLog.Vehicle == null ? null : new Vehicle { VehicleNumber = a.JobVehicleLog.Vehicle.VehicleNumber }
+                }
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<AdditionalJob?> GetAdditionalJobByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
         _context.AdditionalJobs
             .Include(a => a.Job)
+            .Include(a => a.JobVehicleLog)
+                .ThenInclude(l => l!.Vehicle)
             .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.WaitingId == id, ct);
 
     public async Task<AdditionalJob> AddAdditionalJobAsync(AdditionalJob entity, CancellationToken ct = default)
@@ -244,7 +578,11 @@ public class OperationsRepository : IOperationsRepository
     {
         var query = _context.JobPayments
             .AsNoTracking()
+            .Include(p => p.Job)
             .Where(p => p.TenantId == tenantId);
+
+        if (filter.JobId.HasValue)
+            query = query.Where(p => p.JobId == filter.JobId.Value);
 
         if (!string.IsNullOrWhiteSpace(filter.JobKey))
         {
@@ -262,24 +600,38 @@ public class OperationsRepository : IOperationsRepository
                 (p.PaymentType != null && p.PaymentType.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(p => p.CreatedAt)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(p => new JobPayment
+            {
+                JobPaymentId = p.JobPaymentId,
+                TenantId = p.TenantId,
+                JobId = p.JobId,
+                JobKey = p.JobKey,
+                CollectedAmount = p.CollectedAmount,
+                Discount = p.Discount,
+                SettlementStatus = p.SettlementStatus,
+                PaymentType = p.PaymentType,
+                CreatedAt = p.CreatedAt,
+                UpdatedAt = p.UpdatedAt,
+                Job = p.Job == null ? null : new Job { JobId = p.Job.JobId, JobKey = p.Job.JobKey, TotalAmount = p.Job.TotalAmount }
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<JobPayment?> GetJobPaymentByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
-        _context.JobPayments.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.JobPaymentId == id, ct);
+        _context.JobPayments
+            .Include(p => p.Job)
+            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.JobPaymentId == id, ct);
 
     public async Task<JobPayment> AddJobPaymentAsync(JobPayment entity, CancellationToken ct = default)
     {
         await _context.JobPayments.AddAsync(entity, ct);
         await _context.SaveChangesAsync(ct);
-        return entity;
+        return (await GetJobPaymentByIdAsync(entity.TenantId, entity.JobPaymentId, ct))!;
     }
 
     public async Task UpdateJobPaymentAsync(JobPayment entity, CancellationToken ct = default)
@@ -288,6 +640,7 @@ public class OperationsRepository : IOperationsRepository
         await _context.SaveChangesAsync(ct);
     }
 
+    // ── Dropdowns & Validation Lookups ────────────────────────────────────────
     public async Task<(IReadOnlyList<User> Items, int TotalCount)> GetPagedCustomersAsync(
         long tenantId,
         PaginationFilterDto filter,
@@ -303,14 +656,80 @@ public class OperationsRepository : IOperationsRepository
                 u.PhoneNo.ToLower().Contains(s));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderBy(u => u.Name)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
+            .Select(u => new User
+            {
+                UserId = u.UserId,
+                Name = u.Name,
+                Email = u.Email,
+                PhoneNo = u.PhoneNo
+            });
+
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
+    }
+
+    public async Task<IReadOnlyList<CrewCandidateDropdownDto>> GetCrewCandidatesAsync(
+        long tenantId,
+        string? search = null,
+        CancellationToken ct = default)
+    {
+        var query = _context.Users
+            .AsNoTracking()
+            .Where(u => u.TenantId == tenantId && u.IsActive && !u.IsSystemUser);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim().ToLowerInvariant();
+            query = query.Where(u => u.Name.ToLower().Contains(s) || u.PhoneNo.ToLower().Contains(s));
+        }
+
+        var rows = await query
+            .OrderBy(u => u.Name)
+            .Select(u => new
+            {
+                u.UserId,
+                u.Name,
+                u.PhoneNo,
+                HasDriverProfile = _context.DriverOperatorDetails.Any(d => d.TenantId == tenantId && d.UserId == u.UserId && d.IsActive),
+                RoleNames = u.UserRoleMappings
+                    .Where(m => m.TenantId == tenantId && m.IsActive && m.Role != null && m.Role.IsActive)
+                    .Select(m => m.Role!.RoleName)
+                    .ToList()
+            })
             .ToListAsync(ct);
 
-        return (items, totalCount);
+        return rows
+            .Where(r => r.HasDriverProfile || !r.RoleNames.All(rn => rn.Contains("customer", StringComparison.OrdinalIgnoreCase) || rn.Contains("client", StringComparison.OrdinalIgnoreCase)))
+            .Select(r =>
+            {
+                var role = InferCrewRole(r.RoleNames, r.HasDriverProfile);
+                return new CrewCandidateDropdownDto
+                {
+                    UserId = r.UserId,
+                    Name = r.Name,
+                    PhoneNo = r.PhoneNo,
+                    Roles = r.RoleNames,
+                    HasDriverProfile = r.HasDriverProfile,
+                    SuggestedCrewRole = role
+                };
+            })
+            .ToList();
+    }
+
+    private static CrewRoleType InferCrewRole(IReadOnlyList<string> roles, bool hasDriverProfile)
+    {
+        foreach (var role in roles)
+        {
+            if (role.Contains("operator", StringComparison.OrdinalIgnoreCase)) return CrewRoleType.Operator;
+            if (role.Contains("helper", StringComparison.OrdinalIgnoreCase)) return CrewRoleType.Helper;
+            if (role.Contains("conductor", StringComparison.OrdinalIgnoreCase)) return CrewRoleType.Conductor;
+            if (role.Contains("loader", StringComparison.OrdinalIgnoreCase)) return CrewRoleType.Loader_Unloader;
+            if (role.Contains("driver", StringComparison.OrdinalIgnoreCase)) return CrewRoleType.Driver;
+        }
+        return hasDriverProfile ? CrewRoleType.Driver : CrewRoleType.Helper;
     }
 
     public async Task<Dictionary<long, string>> GetCustomerNamesAsync(
@@ -329,102 +748,115 @@ public class OperationsRepository : IOperationsRepository
     }
 
     public Task<Vehicle?> GetVehicleByIdAsync(long tenantId, long vehicleId, CancellationToken ct = default) =>
-        _context.Vehicles
+        _context.Vehicles.AsNoTracking().FirstOrDefaultAsync(v => v.TenantId == tenantId && v.VehicleId == vehicleId, ct);
+
+    public async Task<Dictionary<long, Vehicle>> GetVehiclesByIdsAsync(long tenantId, IReadOnlyCollection<long> vehicleIds, CancellationToken ct = default)
+    {
+        var ids = vehicleIds.Distinct().ToList();
+        return await _context.Vehicles
             .AsNoTracking()
-            .FirstOrDefaultAsync(v => v.TenantId == tenantId && v.VehicleId == vehicleId, ct);
+            .Where(v => v.TenantId == tenantId && ids.Contains(v.VehicleId))
+            .ToDictionaryAsync(v => v.VehicleId, ct);
+    }
+
+    public async Task<Dictionary<long, ImplementAsset>> GetImplementAssetsByIdsAsync(long tenantId, IReadOnlyCollection<long> implementAssetIds, CancellationToken ct = default)
+    {
+        var ids = implementAssetIds.Distinct().ToList();
+        return await _context.ImplementAssets
+            .AsNoTracking()
+            .Where(i => i.TenantId == tenantId && ids.Contains(i.ImplementAssetId))
+            .ToDictionaryAsync(i => i.ImplementAssetId, ct);
+    }
+
+    public async Task<HashSet<long>> GetCompatibleImplementIdsAsync(long tenantId, long vehicleTypeId, IReadOnlyCollection<long> implementAssetIds, CancellationToken ct = default)
+    {
+        var ids = implementAssetIds.Distinct().ToList();
+        var allowed = await _context.ImplementAssets
+            .AsNoTracking()
+            .Where(a => a.TenantId == tenantId && ids.Contains(a.ImplementAssetId) &&
+                        (!a.ImplementMasterId.HasValue || _context.ImplementationMasters.Any(m =>
+                            (m.TenantId == tenantId || m.TenantId == 0) &&
+                            m.ImplementationMasterId == a.ImplementMasterId.Value &&
+                            m.IsActive &&
+                            (!m.VehicleTypeId.HasValue || m.VehicleTypeId.Value == vehicleTypeId))))
+            .Select(a => a.ImplementAssetId)
+            .ToListAsync(ct);
+
+        return allowed.ToHashSet();
+    }
 
     public Task<ImplementAsset?> GetImplementAssetByIdAsync(long tenantId, long implementAssetId, CancellationToken ct = default) =>
-        _context.ImplementAssets
-            .AsNoTracking()
-            .FirstOrDefaultAsync(i => i.TenantId == tenantId && i.ImplementAssetId == implementAssetId, ct);
-
-    public async Task<bool> IsImplementCompatibleWithVehicleAsync(
-        long tenantId,
-        long implementAssetId,
-        long vehicleTypeId,
-        CancellationToken ct = default)
-    {
-        var asset = await _context.ImplementAssets
-            .AsNoTracking()
-            .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.ImplementAssetId == implementAssetId, ct);
-
-        if (asset == null)
-            return false;
-
-        if (!asset.ImplementMasterId.HasValue)
-            return true;
-
-        var master = await _context.ImplementationMasters
-            .AsNoTracking()
-            .FirstOrDefaultAsync(m =>
-                (m.TenantId == tenantId || m.TenantId == 0) &&
-                m.ImplementationMasterId == asset.ImplementMasterId.Value, ct);
-
-        return master != null &&
-               master.IsActive &&
-               (!master.VehicleTypeId.HasValue || master.VehicleTypeId.Value == vehicleTypeId);
-    }
+        _context.ImplementAssets.AsNoTracking().FirstOrDefaultAsync(i => i.TenantId == tenantId && i.ImplementAssetId == implementAssetId, ct);
 
     public async Task<IReadOnlyList<JobImplementOptionDto>> GetCompatibleImplementsAsync(
         long tenantId,
         long vehicleTypeId,
         CancellationToken ct = default)
     {
-        var compatibleMasters = await _context.ImplementationMasters
-            .AsNoTracking()
-            .Where(m =>
-                (m.TenantId == tenantId || m.TenantId == 0) &&
-                m.IsActive &&
-                (!m.VehicleTypeId.HasValue || m.VehicleTypeId.Value == vehicleTypeId))
-            .ToDictionaryAsync(m => m.ImplementationMasterId, m => m.ImplementationName, ct);
-
-        var masterIds = compatibleMasters.Keys.ToList();
-
-        var assets = await _context.ImplementAssets
+        return await _context.ImplementAssets
             .AsNoTracking()
             .Where(a =>
                 a.TenantId == tenantId &&
                 a.Status != Status.Inactive &&
                 a.Status != Status.Maintenance &&
-                (!a.ImplementMasterId.HasValue || masterIds.Contains(a.ImplementMasterId.Value)))
+                (!a.ImplementMasterId.HasValue ||
+                 _context.ImplementationMasters.Any(m =>
+                     (m.TenantId == tenantId || m.TenantId == 0) &&
+                     m.ImplementationMasterId == a.ImplementMasterId.Value &&
+                     m.IsActive &&
+                     (!m.VehicleTypeId.HasValue || m.VehicleTypeId.Value == vehicleTypeId))))
             .OrderBy(a => a.ImplementCode)
+            .Select(a => new JobImplementOptionDto
+            {
+                ImplementAssetId = a.ImplementAssetId,
+                ImplementCode = a.ImplementCode,
+                Name = a.Name,
+                ImplementMasterId = a.ImplementMasterId,
+                ImplementationName = a.ImplementMasterId.HasValue
+                    ? _context.ImplementationMasters
+                        .Where(m => (m.TenantId == tenantId || m.TenantId == 0) && m.ImplementationMasterId == a.ImplementMasterId.Value)
+                        .Select(m => m.ImplementationName)
+                        .FirstOrDefault()
+                    : null,
+                Status = a.Status
+            })
             .ToListAsync(ct);
-
-        return assets.Select(a => new JobImplementOptionDto
-        {
-            ImplementAssetId = a.ImplementAssetId,
-            ImplementCode = a.ImplementCode,
-            Name = a.Name,
-            ImplementMasterId = a.ImplementMasterId,
-            ImplementationName = a.ImplementMasterId.HasValue && compatibleMasters.TryGetValue(a.ImplementMasterId.Value, out var name)
-                ? name
-                : null,
-            Status = a.Status
-        }).ToList();
     }
 
-    public async Task<IReadOnlyList<RateCard>> GetRateCardsForTargetAsync(
+    public async Task<IReadOnlyList<RateCard>> GetRateCardsForVehicleSetupAsync(
         long tenantId,
-        long? vehicleId,
+        long vehicleId,
+        long vehicleTypeId,
         long? implementAssetId,
         CancellationToken ct = default)
     {
-        var query = _context.RateCards
+        var cards = await _context.RateCards
             .AsNoTracking()
+            .Include(r => r.VehicleType)
             .Include(r => r.Vehicle)
             .Include(r => r.ImplementAsset)
-            .Where(r => r.TenantId == tenantId);
-
-        if (implementAssetId.HasValue)
-            query = query.Where(r => r.ImplementAssetId == implementAssetId.Value && r.VehicleId == null);
-        else if (vehicleId.HasValue)
-            query = query.Where(r => r.VehicleId == vehicleId.Value && r.ImplementAssetId == null);
-        else
-            return Array.Empty<RateCard>();
-
-        return await query
-            .OrderByDescending(r => r.CreatedAt)
+            .Include(r => r.Items)
+            .Where(r => r.TenantId == tenantId &&
+                        r.IsActive &&
+                        ((implementAssetId.HasValue && r.ImplementAssetId == implementAssetId.Value) ||
+                         (r.VehicleId == vehicleId && (!implementAssetId.HasValue || r.ImplementAssetId == null)) ||
+                         (r.VehicleTypeId == vehicleTypeId && r.VehicleId == null && r.ImplementAssetId == null)))
             .ToListAsync(ct);
+
+        return cards
+            .OrderByDescending(r => r.ImplementAssetId.HasValue && implementAssetId.HasValue && r.ImplementAssetId == implementAssetId ? 3 : 0)
+            .ThenByDescending(r => r.VehicleId == vehicleId ? 2 : 0)
+            .ThenByDescending(r => r.CreatedAt)
+            .ToList();
+    }
+
+    public async Task<Dictionary<long, RateCard>> GetRateCardsByIdsAsync(long tenantId, IReadOnlyCollection<long> rateCardIds, CancellationToken ct = default)
+    {
+        var ids = rateCardIds.Distinct().ToList();
+        return await _context.RateCards
+            .AsNoTracking()
+            .Where(r => r.TenantId == tenantId && ids.Contains(r.RateCardId))
+            .ToDictionaryAsync(r => r.RateCardId, ct);
     }
 
     public async Task<decimal?> GetLastJobEndReadingAsync(
@@ -433,60 +865,83 @@ public class OperationsRepository : IOperationsRepository
         long? implementAssetId,
         CancellationToken ct = default)
     {
-        var query = _context.Jobs
+        var query = _context.JobVehicleLogs
             .AsNoTracking()
-            .Where(j => j.TenantId == tenantId && j.To.HasValue);
+            .Where(l => l.TenantId == tenantId && l.EndReading.HasValue);
 
         query = implementAssetId.HasValue
-            ? query.Where(j => j.ImplementAssetId == implementAssetId.Value)
-            : query.Where(j => j.VehicleId == vehicleId && j.ImplementAssetId == null);
+            ? query.Where(l => l.ImplementAssetId == implementAssetId.Value)
+            : query.Where(l => l.VehicleId == vehicleId && l.ImplementAssetId == null);
 
         return await query
-            .OrderByDescending(j => j.CreatedAt)
-            .ThenByDescending(j => j.JobId)
-            .Select(j => j.To)
+            .OrderByDescending(l => l.WorkDate)
+            .ThenByDescending(l => l.CreatedAt)
+            .ThenByDescending(l => l.JobVehicleLogId)
+            .Select(l => l.EndReading)
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task UpdateVehicleKilometersIfHigherAsync(
+    public async Task<HashSet<long>> GetActiveUserIdsAsync(long tenantId, IReadOnlyCollection<long> userIds, CancellationToken ct = default)
+    {
+        var ids = userIds.Distinct().ToList();
+        var valid = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.TenantId == tenantId && ids.Contains(u.UserId) && u.IsActive)
+            .Select(u => u.UserId)
+            .ToListAsync(ct);
+
+        return valid.ToHashSet();
+    }
+
+    public async Task<IReadOnlyList<SalaryConfig>> GetActiveSalaryConfigsForCrewResolutionAsync(
         long tenantId,
-        long vehicleId,
-        decimal kilometers,
+        IReadOnlyCollection<long> userIds,
         CancellationToken ct = default)
     {
-        var vehicle = await _context.Vehicles
-            .FirstOrDefaultAsync(v => v.TenantId == tenantId && v.VehicleId == vehicleId, ct);
-
-        if (vehicle != null && (!vehicle.CurrentKilometers.HasValue || kilometers > vehicle.CurrentKilometers.Value))
-        {
-            vehicle.CurrentKilometers = kilometers;
-            vehicle.UpdatedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync(ct);
-        }
+        var ids = userIds.Distinct().ToList();
+        return await _context.SalaryConfigs
+            .AsNoTracking()
+            .Where(c => c.TenantId == tenantId && c.IsActive && (!c.UserId.HasValue || ids.Contains(c.UserId.Value)))
+            .ToListAsync(ct);
     }
+
+    public async Task UpdateVehicleKilometersBatchAsync(
+        long tenantId,
+        IReadOnlyDictionary<long, decimal> maxKilometersByVehicle,
+        CancellationToken ct = default)
+    {
+        if (maxKilometersByVehicle.Count == 0) return;
+
+        var ids = maxKilometersByVehicle.Keys.ToList();
+        var vehicles = await _context.Vehicles
+            .Where(v => v.TenantId == tenantId && ids.Contains(v.VehicleId))
+            .ToListAsync(ct);
+
+        var updatedAny = false;
+        var now = DateTime.UtcNow;
+        foreach (var vehicle in vehicles)
+        {
+            if (maxKilometersByVehicle.TryGetValue(vehicle.VehicleId, out var km) &&
+                (!vehicle.CurrentKilometers.HasValue || km > vehicle.CurrentKilometers.Value))
+            {
+                vehicle.CurrentKilometers = km;
+                vehicle.UpdatedAt = now;
+                updatedAny = true;
+            }
+        }
+
+        if (updatedAny)
+            await _context.SaveChangesAsync(ct);
+    }
+
+    public Task<bool> VehicleTypeExistsAsync(long tenantId, long vehicleTypeId, CancellationToken ct = default) =>
+        _context.VehicleTypes.AnyAsync(t => (t.TenantId == tenantId || t.TenantId == 0) && t.VehicleTypeId == vehicleTypeId, ct);
 
     public Task<bool> VehicleExistsAsync(long tenantId, long vehicleId, CancellationToken ct = default) =>
         _context.Vehicles.AnyAsync(v => v.TenantId == tenantId && v.VehicleId == vehicleId, ct);
 
     public Task<bool> ImplementAssetExistsAsync(long tenantId, long implementAssetId, CancellationToken ct = default) =>
         _context.ImplementAssets.AnyAsync(i => i.TenantId == tenantId && i.ImplementAssetId == implementAssetId, ct);
-
-    public Task<bool> DriverUserExistsAsync(long tenantId, long driverUserId, CancellationToken ct = default) =>
-        _context.Users.AnyAsync(u =>
-            u.TenantId == tenantId &&
-            u.UserId == driverUserId &&
-            u.IsActive &&
-            (_context.DriverOperatorDetails.Any(d =>
-                d.TenantId == tenantId &&
-                d.UserId == driverUserId &&
-                d.IsActive) ||
-             u.UserRoleMappings.Any(m =>
-                m.TenantId == tenantId &&
-                m.IsActive &&
-                m.Role != null &&
-                m.Role.IsActive &&
-                (m.Role.RoleName.ToLower().Contains("driver") ||
-                 m.Role.RoleName.ToLower().Contains("operator")))), ct);
 
     public Task<bool> UserExistsAsync(long tenantId, long userId, CancellationToken ct = default) =>
         _context.Users.AnyAsync(u => u.TenantId == tenantId && u.UserId == userId, ct);
@@ -506,4 +961,23 @@ public class OperationsRepository : IOperationsRepository
                             m.Role.IsActive &&
                             (m.Role.RoleName.ToLower().Contains("customer") ||
                              m.Role.RoleName.ToLower().Contains("client"))));
+
+    private sealed class JobHeaderProjection
+    {
+        public long JobId { get; init; }
+        public long TenantId { get; init; }
+        public string JobKey { get; init; } = string.Empty;
+        public long CustomerId { get; init; }
+        public string? CustomerName { get; init; }
+        public DateOnly JobStartDate { get; init; }
+        public DateOnly? JobEndDate { get; init; }
+        public string? WorkLocation { get; init; }
+        public JobStatusType JobStatus { get; init; }
+        public decimal SubtotalAmount { get; init; }
+        public decimal AdditionalAmount { get; init; }
+        public decimal TotalAmount { get; init; }
+        public string? Notes { get; init; }
+        public DateTime CreatedAt { get; init; }
+        public DateTime? UpdatedAt { get; init; }
+    }
 }

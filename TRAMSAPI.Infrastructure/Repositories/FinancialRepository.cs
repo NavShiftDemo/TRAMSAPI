@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Financials;
 using TRAMSAPI.Application.Interfaces;
@@ -41,14 +42,27 @@ public class FinancialRepository : IFinancialRepository
                 (a.User != null && a.User.Name.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(a => a.CreatedAt)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(a => new AccountNumber
+            {
+                AccountId = a.AccountId,
+                TenantId = a.TenantId,
+                UserId = a.UserId,
+                AccountNo = a.AccountNo,
+                Nonencrypted = a.Nonencrypted,
+                BankName = a.BankName,
+                IFSC = a.IFSC,
+                BranchName = a.BranchName,
+                MobileNumber = a.MobileNumber,
+                CreatedAt = a.CreatedAt,
+                CreatedBy = a.CreatedBy,
+                User = a.User == null ? null : new User { UserId = a.User.UserId, Name = a.User.Name }
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<AccountNumber?> GetAccountByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
@@ -69,7 +83,7 @@ public class FinancialRepository : IFinancialRepository
         await _context.SaveChangesAsync(ct);
     }
 
-    // ── AmountTallies ─────────────────────────────────────────────────────────
+    // ── AmountTallies & Crew Settlement ───────────────────────────────────────
     public async Task<(IReadOnlyList<AmountTally> Items, int TotalCount)> GetPagedTalliesAsync(
         long tenantId,
         AmountTallyFilterDto filter,
@@ -77,11 +91,13 @@ public class FinancialRepository : IFinancialRepository
     {
         var query = _context.AmountTallies
             .AsNoTracking()
-            .Include(t => t.User)
             .Where(t => t.TenantId == tenantId);
 
         if (filter.UserId.HasValue)
             query = query.Where(t => t.UserId == filter.UserId.Value);
+
+        if (filter.JobCrewId.HasValue)
+            query = query.Where(t => t.JobCrewId == filter.JobCrewId.Value);
 
         if (filter.TransactionType.HasValue)
             query = query.Where(t => t.TransactionType == filter.TransactionType.Value);
@@ -94,23 +110,107 @@ public class FinancialRepository : IFinancialRepository
 
         if (filter.NormalizedSearch is { } s)
         {
-            query = query.Where(t => t.User != null && (t.User.Name.ToLower().Contains(s) || t.User.PhoneNo.ToLower().Contains(s)));
+            query = query.Where(t =>
+                (t.User != null && (t.User.Name.ToLower().Contains(s) || t.User.PhoneNo.ToLower().Contains(s))) ||
+                (t.JobCrewAssignment != null && t.JobCrewAssignment.JobVehicleLog != null &&
+                 t.JobCrewAssignment.JobVehicleLog.Job != null &&
+                 t.JobCrewAssignment.JobVehicleLog.Job.JobKey.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(t => t.CreatedAt)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(t => new AmountTally
+            {
+                AmountTallyId = t.AmountTallyId,
+                TenantId = t.TenantId,
+                UserId = t.UserId,
+                JobCrewId = t.JobCrewId,
+                Amount = t.Amount,
+                TransactionType = t.TransactionType,
+                Incentive = t.Incentive,
+                CreatedAt = t.CreatedAt,
+                CreatedBy = t.CreatedBy,
+                User = t.User == null ? null : new User { UserId = t.User.UserId, Name = t.User.Name },
+                JobCrewAssignment = t.JobCrewAssignment == null ? null : new JobCrewAssignment
+                {
+                    JobCrewId = t.JobCrewAssignment.JobCrewId,
+                    CrewRoleType = t.JobCrewAssignment.CrewRoleType,
+                    JobVehicleLog = t.JobCrewAssignment.JobVehicleLog == null ? null : new JobVehicleLog
+                    {
+                        WorkDate = t.JobCrewAssignment.JobVehicleLog.WorkDate,
+                        Vehicle = t.JobCrewAssignment.JobVehicleLog.Vehicle == null ? null : new Vehicle { VehicleNumber = t.JobCrewAssignment.JobVehicleLog.Vehicle.VehicleNumber },
+                        Job = t.JobCrewAssignment.JobVehicleLog.Job == null ? null : new Job { JobKey = t.JobCrewAssignment.JobVehicleLog.Job.JobKey }
+                    }
+                }
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<AmountTally?> GetTallyByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
         _context.AmountTallies
             .Include(t => t.User)
+            .Include(t => t.JobCrewAssignment)
+                .ThenInclude(c => c!.JobVehicleLog)
+                    .ThenInclude(l => l!.Job)
+            .Include(t => t.JobCrewAssignment)
+                .ThenInclude(c => c!.JobVehicleLog)
+                    .ThenInclude(l => l!.Vehicle)
             .FirstOrDefaultAsync(t => t.TenantId == tenantId && t.AmountTallyId == id, ct);
+
+    public async Task<IReadOnlyList<UnsettledCrewAssignmentDto>> GetUnsettledCrewAssignmentsAsync(
+        long tenantId,
+        long? userId,
+        CancellationToken ct = default)
+    {
+        var query = _context.JobCrewAssignments
+            .AsNoTracking()
+            .Where(c => c.TenantId == tenantId && !c.IsSettled && c.JobVehicleLog != null && c.JobVehicleLog.Job != null);
+
+        if (userId.HasValue)
+            query = query.Where(c => c.UserId == userId.Value);
+
+        return await query
+            .OrderByDescending(c => c.JobVehicleLog!.WorkDate)
+            .ThenByDescending(c => c.JobCrewId)
+            .Select(c => new UnsettledCrewAssignmentDto
+            {
+                JobCrewId = c.JobCrewId,
+                JobId = c.JobVehicleLog!.JobId,
+                JobKey = c.JobVehicleLog.Job!.JobKey,
+                JobVehicleLogId = c.JobVehicleLogId,
+                WorkDate = c.JobVehicleLog.WorkDate,
+                VehicleNumber = c.JobVehicleLog.Vehicle != null ? c.JobVehicleLog.Vehicle.VehicleNumber : null,
+                UserId = c.UserId,
+                UserName = c.User != null ? c.User.Name : null,
+                CrewRoleType = c.CrewRoleType,
+                SalaryConfigId = c.SalaryConfigId,
+                EarnedAmount = c.EarnedAmount,
+                BataAllowance = c.BataAllowance ?? 0m
+            })
+            .ToListAsync(ct);
+    }
+
+    public Task<JobCrewAssignment?> GetCrewAssignmentByIdAsync(long tenantId, long jobCrewId, CancellationToken ct = default) =>
+        _context.JobCrewAssignments.FirstOrDefaultAsync(c => c.TenantId == tenantId && c.JobCrewId == jobCrewId, ct);
+
+    public async Task SetCrewSettledStatusAsync(long tenantId, long jobCrewId, bool isSettled, CancellationToken ct = default)
+    {
+        var crew = await _context.JobCrewAssignments.FirstOrDefaultAsync(c => c.TenantId == tenantId && c.JobCrewId == jobCrewId, ct);
+        if (crew != null && crew.IsSettled != isSettled)
+        {
+            crew.IsSettled = isSettled;
+            await _context.SaveChangesAsync(ct);
+        }
+    }
+
+    public Task<bool> HasOtherActiveTallyForCrewAsync(long tenantId, long jobCrewId, long excludeAmountTallyId, CancellationToken ct = default) =>
+        _context.AmountTallies.AnyAsync(t =>
+            t.TenantId == tenantId &&
+            t.JobCrewId == jobCrewId &&
+            t.AmountTallyId != excludeAmountTallyId, ct);
 
     public async Task<AmountTally> AddTallyAsync(AmountTally entity, CancellationToken ct = default)
     {
@@ -128,43 +228,163 @@ public class FinancialRepository : IFinancialRepository
     // ── SalaryConfigs ─────────────────────────────────────────────────────────
     public async Task<(IReadOnlyList<SalaryConfig> Items, int TotalCount)> GetPagedSalaryConfigsAsync(
         long tenantId,
-        long? userId,
-        PaginationFilterDto filter,
+        SalaryConfigFilterDto filter,
         CancellationToken ct = default)
     {
         var query = _context.SalaryConfigs
             .AsNoTracking()
-            .Include(s => s.User)
             .Where(s => s.TenantId == tenantId);
 
-        if (userId.HasValue)
-            query = query.Where(s => s.UserId == userId.Value);
+        if (filter.UserId.HasValue)
+            query = query.Where(s => s.UserId == filter.UserId.Value);
+
+        if (filter.CrewRoleType.HasValue)
+            query = query.Where(s => s.CrewRoleType == filter.CrewRoleType.Value);
+
+        if (filter.VehicleTypeId.HasValue)
+            query = query.Where(s => s.VehicleTypeId == filter.VehicleTypeId.Value);
+
+        if (filter.VehicleId.HasValue)
+            query = query.Where(s => s.VehicleId == filter.VehicleId.Value);
+
+        if (filter.SalaryBasis.HasValue)
+            query = query.Where(s => s.SalaryBasis == filter.SalaryBasis.Value);
+
+        if (filter.IsTemporaryOverride.HasValue)
+            query = query.Where(s => s.IsTemporaryOverride == filter.IsTemporaryOverride.Value);
+
+        if (filter.IsActive.HasValue)
+            query = query.Where(s => s.IsActive == filter.IsActive.Value);
 
         if (filter.NormalizedSearch is { } search)
         {
-            query = query.Where(s => s.User != null && s.User.Name.ToLower().Contains(search));
+            query = query.Where(s =>
+                (s.User != null && s.User.Name.ToLower().Contains(search)) ||
+                (s.VehicleType != null && s.VehicleType.TypeName.ToLower().Contains(search)) ||
+                (s.Vehicle != null && s.Vehicle.VehicleNumber.ToLower().Contains(search)) ||
+                (s.Notes != null && s.Notes.ToLower().Contains(search)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
-            .OrderByDescending(s => s.CreatedAt)
+        var pagedQuery = query
+            .OrderByDescending(s => s.IsTemporaryOverride)
+            .ThenByDescending(s => s.EffectiveFrom)
+            .ThenByDescending(s => s.SalaryConfigId)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(s => new SalaryConfig
+            {
+                SalaryConfigId = s.SalaryConfigId,
+                TenantId = s.TenantId,
+                UserId = s.UserId,
+                CrewRoleType = s.CrewRoleType,
+                VehicleTypeId = s.VehicleTypeId,
+                VehicleId = s.VehicleId,
+                ImplementAssetId = s.ImplementAssetId,
+                SalaryBasis = s.SalaryBasis,
+                SalaryAmount = s.SalaryAmount,
+                DefaultBata = s.DefaultBata,
+                EffectiveFrom = s.EffectiveFrom,
+                EffectiveTo = s.EffectiveTo,
+                IsTemporaryOverride = s.IsTemporaryOverride,
+                Notes = s.Notes,
+                IsActive = s.IsActive,
+                CreatedAt = s.CreatedAt,
+                CreatedBy = s.CreatedBy,
+                User = s.User == null ? null : new User { UserId = s.User.UserId, Name = s.User.Name },
+                VehicleType = s.VehicleType == null ? null : new VehicleType { VehicleTypeId = s.VehicleType.VehicleTypeId, TypeName = s.VehicleType.TypeName },
+                Vehicle = s.Vehicle == null ? null : new Vehicle { VehicleId = s.Vehicle.VehicleId, VehicleNumber = s.Vehicle.VehicleNumber },
+                ImplementAsset = s.ImplementAsset == null ? null : new ImplementAsset { ImplementAssetId = s.ImplementAsset.ImplementAssetId, ImplementCode = s.ImplementAsset.ImplementCode }
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<SalaryConfig?> GetSalaryConfigByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
         _context.SalaryConfigs
             .Include(s => s.User)
+            .Include(s => s.VehicleType)
+            .Include(s => s.Vehicle)
+            .Include(s => s.ImplementAsset)
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.SalaryConfigId == id, ct);
 
-    public Task<bool> SalaryConfigExistsForUserAsync(long tenantId, long userId, long? excludeId = null, CancellationToken ct = default) =>
-        _context.SalaryConfigs.AnyAsync(s =>
-            s.TenantId == tenantId &&
-            s.UserId == userId &&
-            (!excludeId.HasValue || s.SalaryConfigId != excludeId.Value), ct);
+    public async Task<(IReadOnlyList<SalaryConfig> Configs, long? VehicleTypeId)> GetSalaryRuleResolutionDataAsync(
+        long tenantId,
+        long userId,
+        long? vehicleId,
+        CancellationToken ct = default)
+    {
+        var configs = await _context.SalaryConfigs
+            .AsNoTracking()
+            .Where(c => c.TenantId == tenantId && c.IsActive && (c.UserId == userId || c.UserId == null))
+            .ToListAsync(ct);
+
+        long? vehicleTypeId = null;
+        if (vehicleId.HasValue)
+        {
+            vehicleTypeId = await _context.Vehicles
+                .AsNoTracking()
+                .Where(v => v.TenantId == tenantId && v.VehicleId == vehicleId.Value)
+                .Select(v => (long?)v.VehicleTypeId)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        return (configs, vehicleTypeId);
+    }
+
+    public async Task<MonthlyPayrollContextData?> GetMonthlyPayrollContextAsync(
+        long tenantId,
+        long userId,
+        int year,
+        int month,
+        CancellationToken ct = default)
+    {
+        var user = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.TenantId == tenantId && u.UserId == userId)
+            .Select(u => new { u.UserId, u.Name })
+            .FirstOrDefaultAsync(ct);
+
+        if (user == null)
+            return null;
+
+        var startDate = new DateOnly(year, month, 1);
+        var endDate = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
+        var startUtc = DateTime.SpecifyKind(startDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+        var endUtc = DateTime.SpecifyKind(endDate.ToDateTime(TimeOnly.MaxValue), DateTimeKind.Utc);
+
+        var configs = await _context.SalaryConfigs
+            .AsNoTracking()
+            .Where(c => c.TenantId == tenantId && c.IsActive && (c.UserId == userId || c.UserId == null))
+            .ToListAsync(ct);
+
+        var assignments = await _context.JobCrewAssignments
+            .AsNoTracking()
+            .Include(c => c.JobVehicleLog)
+            .Include(c => c.SalaryConfig)
+            .Where(c => c.TenantId == tenantId
+                        && c.UserId == userId
+                        && c.JobVehicleLog != null
+                        && c.JobVehicleLog.WorkDate >= startDate
+                        && c.JobVehicleLog.WorkDate <= endDate)
+            .ToListAsync(ct);
+
+        var paidSoFar = await _context.AmountTallies
+            .AsNoTracking()
+            .Where(t => t.TenantId == tenantId
+                        && t.UserId == userId
+                        && t.CreatedAt >= startUtc
+                        && t.CreatedAt <= endUtc
+                        && (t.TransactionType == TransactionType.Salary || t.TransactionType == TransactionType.Bonus))
+            .SumAsync(t => (decimal?)t.Amount + (t.Incentive ?? 0m), ct) ?? 0m;
+
+        return new MonthlyPayrollContextData
+        {
+            UserName = user.Name,
+            Configs = configs,
+            CrewAssignments = assignments,
+            PaidSoFar = paidSoFar
+        };
+    }
 
     public async Task<SalaryConfig> AddSalaryConfigAsync(SalaryConfig entity, CancellationToken ct = default)
     {
@@ -182,33 +402,56 @@ public class FinancialRepository : IFinancialRepository
     public Task<bool> UserExistsAsync(long tenantId, long userId, CancellationToken ct = default) =>
         _context.Users.AnyAsync(u => u.TenantId == tenantId && u.UserId == userId, ct);
 
+    public Task<bool> VehicleTypeExistsAsync(long tenantId, long vehicleTypeId, CancellationToken ct = default) =>
+        _context.VehicleTypes.AnyAsync(t => (t.TenantId == tenantId || t.TenantId == 0) && t.VehicleTypeId == vehicleTypeId, ct);
+
+    public Task<bool> VehicleExistsAsync(long tenantId, long vehicleId, CancellationToken ct = default) =>
+        _context.Vehicles.AnyAsync(v => v.TenantId == tenantId && v.VehicleId == vehicleId, ct);
+
+    public Task<bool> ImplementAssetExistsAsync(long tenantId, long implementAssetId, CancellationToken ct = default) =>
+        _context.ImplementAssets.AnyAsync(i => i.TenantId == tenantId && i.ImplementAssetId == implementAssetId, ct);
+
     // ── Reports ───────────────────────────────────────────────────────────────
     public async Task<DashboardSummaryDto> GetDashboardSummaryAsync(long tenantId, CancellationToken ct = default)
     {
-        var totalVehicles = await _context.Vehicles.CountAsync(v => v.TenantId == tenantId, ct);
-        var activeDrivers = await _context.DriverOperatorDetails.CountAsync(d => d.TenantId == tenantId && d.IsActive, ct);
-        var totalJobs = await _context.Jobs.CountAsync(j => j.TenantId == tenantId, ct);
-        var totalJobAmount = await _context.Jobs.Where(j => j.TenantId == tenantId).SumAsync(j => (decimal?)j.TotalAmount, ct) ?? 0m;
-        var waitingAmount = await _context.AdditionalJobs.Where(a => a.TenantId == tenantId).SumAsync(a => (decimal?)a.Amount, ct) ?? 0m;
-        var totalCollected = await _context.JobPayments.Where(p => p.TenantId == tenantId).SumAsync(p => (decimal?)p.CollectedAmount, ct) ?? 0m;
-        var totalDiscount = await _context.JobPayments.Where(p => p.TenantId == tenantId).SumAsync(p => p.Discount ?? 0m, ct);
-        var totalExpenses = await _context.Expenses.Where(e => e.TenantId == tenantId).SumAsync(e => (decimal?)e.Amount, ct) ?? 0m;
-        var maintenanceCount = await _context.VehicleMaintenanceRecords.CountAsync(m => m.TenantId == tenantId, ct);
+        const string sql = @"
+SELECT
+    (SELECT COUNT(*)::bigint FROM trams.tb_trams_vehicle WHERE tenant_id = @tid AND is_delete = false) AS ""TotalVehicles"",
+    (SELECT COUNT(*)::bigint FROM trams.tb_trams_driver_operator_detail WHERE tenant_id = @tid AND is_delete = false AND is_active = true) AS ""ActiveDrivers"",
+    j.""TotalJobs"",
+    j.""TotalJobAmount"",
+    p.""TotalCollected"",
+    p.""TotalDiscount"",
+    (SELECT COALESCE(SUM(amount), 0) FROM trams.tb_trams_expense WHERE tenant_id = @tid AND is_delete = false) AS ""TotalExpenses"",
+    (SELECT COUNT(*)::bigint FROM trams.tb_trams_vehicle_maintenance_record WHERE tenant_id = @tid AND is_delete = false) AS ""MaintenanceCount""
+FROM (
+    SELECT COUNT(*)::bigint AS ""TotalJobs"", COALESCE(SUM(total_amount), 0) AS ""TotalJobAmount""
+    FROM trams.tb_trams_job
+    WHERE tenant_id = @tid AND is_delete = false
+) j
+CROSS JOIN (
+    SELECT COALESCE(SUM(collected_amount), 0) AS ""TotalCollected"", COALESCE(SUM(COALESCE(discount, 0)), 0) AS ""TotalDiscount""
+    FROM trams.tb_trams_job_payment
+    WHERE tenant_id = @tid AND is_delete = false
+) p";
 
-        var totalRevenue = totalJobAmount + waitingAmount;
-        var pending = Math.Max(0m, totalRevenue - totalCollected - totalDiscount);
+        var row = await _context.Database
+            .SqlQueryRaw<DashboardSummaryRawRow>(sql, new NpgsqlParameter("tid", tenantId))
+            .SingleAsync(ct);
+
+        var pending = Math.Max(0m, row.TotalJobAmount - row.TotalCollected - row.TotalDiscount);
 
         return new DashboardSummaryDto
         {
-            TotalVehicles = totalVehicles,
-            ActiveDrivers = activeDrivers,
-            TotalJobs = totalJobs,
-            TotalJobRevenue = totalRevenue,
-            TotalCollectedPayments = totalCollected,
+            TotalVehicles = (int)row.TotalVehicles,
+            ActiveDrivers = (int)row.ActiveDrivers,
+            TotalJobs = (int)row.TotalJobs,
+            TotalJobRevenue = row.TotalJobAmount,
+            TotalCollectedPayments = row.TotalCollected,
             PendingReceivables = pending,
-            TotalExpenses = totalExpenses,
-            MaintenanceRecordsCount = maintenanceCount,
-            NetOperatingBalance = totalCollected - totalExpenses
+            TotalExpenses = row.TotalExpenses,
+            MaintenanceRecordsCount = (int)row.MaintenanceCount,
+            NetOperatingBalance = row.TotalCollected - row.TotalExpenses
         };
     }
 
@@ -219,71 +462,76 @@ public class FinancialRepository : IFinancialRepository
     {
         var jobsQuery = _context.Jobs
             .AsNoTracking()
-            .Include(j => j.Vehicle)
-            .Include(j => j.Driver)
-            .Include(j => j.AdditionalJobs)
             .Where(j => j.TenantId == tenantId);
 
         if (filter.FromDate.HasValue)
-        {
-            var fromDt = DateTime.SpecifyKind(filter.FromDate.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
-            jobsQuery = jobsQuery.Where(j => j.CreatedAt >= fromDt);
-        }
+            jobsQuery = jobsQuery.Where(j => j.JobStartDate >= filter.FromDate.Value);
 
         if (filter.ToDate.HasValue)
-        {
-            var toDt = DateTime.SpecifyKind(filter.ToDate.Value.ToDateTime(TimeOnly.MaxValue), DateTimeKind.Utc);
-            jobsQuery = jobsQuery.Where(j => j.CreatedAt <= toDt);
-        }
+            jobsQuery = jobsQuery.Where(j => j.JobStartDate <= filter.ToDate.Value);
 
         if (filter.NormalizedSearch is { } s)
         {
             jobsQuery = jobsQuery.Where(j =>
                 j.JobKey.ToLower().Contains(s) ||
-                (j.Vehicle != null && j.Vehicle.VehicleNumber.ToLower().Contains(s)) ||
-                (j.Driver != null && j.Driver.Name.ToLower().Contains(s)));
+                j.VehicleLogs.Any(l =>
+                    (l.Vehicle != null && l.Vehicle.VehicleNumber.ToLower().Contains(s)) ||
+                    l.CrewAssignments.Any(c => c.User != null && c.User.Name.ToLower().Contains(s))));
         }
 
-        var totalCount = await jobsQuery.CountAsync(ct);
-        var pagedJobs = await jobsQuery
-            .OrderByDescending(j => j.CreatedAt)
+        var pageQuery = jobsQuery
+            .OrderByDescending(j => j.JobStartDate)
+            .ThenByDescending(j => j.JobId)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(j => new FinancialReportProjection
+            {
+                JobKey = j.JobKey,
+                JobDate = j.JobStartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                VehicleNumbers = j.VehicleLogs
+                    .Where(l => l.Vehicle != null)
+                    .Select(l => l.Vehicle!.VehicleNumber)
+                    .Distinct()
+                    .ToList(),
+                CrewNames = j.VehicleLogs
+                    .SelectMany(l => l.CrewAssignments)
+                    .Where(c => c.User != null)
+                    .Select(c => c.User!.Name)
+                    .Distinct()
+                    .ToList(),
+                JobAmount = j.SubtotalAmount,
+                WaitingCharges = j.AdditionalAmount,
+                CollectedAmount = j.JobPayments.Sum(p => (decimal?)p.CollectedAmount) ?? 0m,
+                Discount = j.JobPayments.Sum(p => p.Discount ?? 0m),
+                HasFullyPaid = j.JobPayments.Any(p => p.SettlementStatus == SettlementType.Fully_Paid)
+            });
 
-        var jobKeys = pagedJobs.Select(j => j.JobKey).ToList();
-        var paymentsByKey = (await _context.JobPayments
-                .AsNoTracking()
-                .Where(p => p.TenantId == tenantId && jobKeys.Contains(p.JobKey))
-                .ToListAsync(ct))
-            .GroupBy(p => p.JobKey, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        var (projected, totalCount) = await PagedQueryHelper.ExecutePagedAsync(
+            jobsQuery,
+            pageQuery,
+            filter.NormalizedPageNumber,
+            ct);
 
-        var rows = pagedJobs.Select(j =>
+        var rows = projected.Select(item =>
         {
-            var waiting = j.AdditionalJobs.Sum(a => a.Amount);
-            var jobPayments = paymentsByKey.TryGetValue(j.JobKey, out var list) ? list : new List<JobPayment>();
-            var collected = jobPayments.Sum(p => p.CollectedAmount);
-            var discount = jobPayments.Sum(p => p.Discount ?? 0m);
-            var gross = j.TotalAmount + waiting;
-            var balance = Math.Max(0m, gross - collected - discount);
-
-            var status = jobPayments.Any(p => p.SettlementStatus == SettlementType.Fully_Paid) || (gross > 0 && balance == 0)
+            var gross = item.JobAmount + item.WaitingCharges;
+            var balance = Math.Max(0m, gross - item.CollectedAmount - item.Discount);
+            var status = item.HasFullyPaid || (gross > 0 && balance == 0)
                 ? "Fully Paid"
-                : collected > 0
+                : item.CollectedAmount > 0
                     ? "Partially Paid"
                     : "Pending";
 
             return new FinancialReportRowDto
             {
-                JobKey = j.JobKey,
-                JobDate = j.CreatedAt,
-                VehicleNumber = j.Vehicle?.VehicleNumber,
-                DriverName = j.Driver?.Name,
-                JobAmount = j.TotalAmount,
-                WaitingCharges = waiting,
-                CollectedAmount = collected,
-                Discount = discount,
+                JobKey = item.JobKey,
+                JobDate = item.JobDate,
+                VehicleNumber = item.VehicleNumbers.Count > 0 ? string.Join(", ", item.VehicleNumbers) : null,
+                DriverName = item.CrewNames.Count > 0 ? string.Join(", ", item.CrewNames) : null,
+                JobAmount = item.JobAmount,
+                WaitingCharges = item.WaitingCharges,
+                CollectedAmount = item.CollectedAmount,
+                Discount = item.Discount,
                 BalanceAmount = balance,
                 SettlementStatus = status
             };
@@ -308,57 +556,45 @@ public class FinancialRepository : IFinancialRepository
                 (v.ModelName != null && v.ModelName.ToLower().Contains(s)));
         }
 
-        var totalCount = await vehicleQuery.CountAsync(ct);
-        var pagedVehicles = await vehicleQuery
+        var pageQuery = vehicleQuery
             .OrderBy(v => v.VehicleNumber)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
-
-        var vehicleIds = pagedVehicles.Select(v => v.VehicleId).ToList();
-
-        var jobsByVehicle = (await _context.Jobs
-                .AsNoTracking()
-                .Where(j => j.TenantId == tenantId && vehicleIds.Contains(j.VehicleId))
-                .GroupBy(j => j.VehicleId)
-                .Select(g => new { VehicleId = g.Key, Count = g.Count(), Revenue = g.Sum(x => x.TotalAmount) })
-                .ToListAsync(ct))
-            .ToDictionary(x => x.VehicleId);
-
-        var expensesByVehicle = (await _context.Expenses
-                .AsNoTracking()
-                .Where(e => e.TenantId == tenantId && e.VehicleId.HasValue && vehicleIds.Contains(e.VehicleId.Value))
-                .GroupBy(e => e.VehicleId!.Value)
-                .Select(g => new { VehicleId = g.Key, Total = g.Sum(x => x.Amount) })
-                .ToListAsync(ct))
-            .ToDictionary(x => x.VehicleId, x => x.Total);
-
-        var maintByVehicle = (await _context.VehicleMaintenanceRecords
-                .AsNoTracking()
-                .Where(m => m.TenantId == tenantId && vehicleIds.Contains(m.VehicleId))
-                .GroupBy(m => m.VehicleId)
-                .Select(g => new { VehicleId = g.Key, Count = g.Count() })
-                .ToListAsync(ct))
-            .ToDictionary(x => x.VehicleId, x => x.Count);
-
-        var rows = pagedVehicles.Select(v =>
-        {
-            var rev = jobsByVehicle.TryGetValue(v.VehicleId, out var j) ? j.Revenue : 0m;
-            var jCount = jobsByVehicle.TryGetValue(v.VehicleId, out j) ? j.Count : 0;
-            var exp = expensesByVehicle.TryGetValue(v.VehicleId, out var e) ? e : 0m;
-            var mCount = maintByVehicle.TryGetValue(v.VehicleId, out var m) ? m : 0;
-
-            return new VehicleUtilizationReportRowDto
+            .Select(v => new VehicleUtilProjection
             {
                 VehicleId = v.VehicleId,
                 VehicleNumber = v.VehicleNumber,
                 ModelName = v.ModelName,
-                JobsCount = jCount,
-                TotalJobRevenue = rev,
-                TotalExpenses = exp,
-                MaintenanceCount = mCount,
-                NetProfit = rev - exp
-            };
+                JobsCount = _context.JobVehicleLogs
+                    .Where(l => l.TenantId == tenantId && l.VehicleId == v.VehicleId)
+                    .Select(l => l.JobId)
+                    .Distinct()
+                    .Count(),
+                TotalJobRevenue = _context.JobVehicleLogs
+                    .Where(l => l.TenantId == tenantId && l.VehicleId == v.VehicleId)
+                    .Sum(l => (decimal?)l.LineTotalAmount) ?? 0m,
+                TotalExpenses = _context.Expenses
+                    .Where(e => e.TenantId == tenantId && e.VehicleId == v.VehicleId)
+                    .Sum(e => (decimal?)e.Amount) ?? 0m,
+                MaintenanceCount = _context.VehicleMaintenanceRecords.Count(m => m.TenantId == tenantId && m.VehicleId == v.VehicleId)
+            });
+
+        var (projected, totalCount) = await PagedQueryHelper.ExecutePagedAsync(
+            vehicleQuery,
+            pageQuery,
+            filter.NormalizedPageNumber,
+            ct);
+
+        var rows = projected.Select(item => new VehicleUtilizationReportRowDto
+        {
+            VehicleId = item.VehicleId,
+            VehicleNumber = item.VehicleNumber,
+            ModelName = item.ModelName,
+            JobsCount = item.JobsCount,
+            TotalJobRevenue = item.TotalJobRevenue,
+            TotalExpenses = item.TotalExpenses,
+            MaintenanceCount = item.MaintenanceCount,
+            NetProfit = item.TotalJobRevenue - item.TotalExpenses
         }).ToList();
 
         return PagedResultDto<VehicleUtilizationReportRowDto>.Create(rows, totalCount, filter.NormalizedPageNumber, filter.NormalizedPageSize);
@@ -369,78 +605,133 @@ public class FinancialRepository : IFinancialRepository
         ReportFilterDto filter,
         CancellationToken ct = default)
     {
-        var driversQuery = _context.DriverOperatorDetails
+        var staffQuery = _context.Users
             .AsNoTracking()
-            .Include(d => d.User)
-            .Where(d => d.TenantId == tenantId && d.User != null);
+            .Where(u => u.TenantId == tenantId &&
+                        !u.IsSystemUser &&
+                        (_context.DriverOperatorDetails.Any(d => d.TenantId == tenantId && d.UserId == u.UserId) ||
+                         _context.SalaryConfigs.Any(sc => sc.TenantId == tenantId && sc.UserId == u.UserId && sc.IsActive) ||
+                         _context.JobCrewAssignments.Any(ca => ca.TenantId == tenantId && ca.UserId == u.UserId)));
 
         if (filter.NormalizedSearch is { } s)
         {
-            driversQuery = driversQuery.Where(d =>
-                d.User!.Name.ToLower().Contains(s) ||
-                d.User!.PhoneNo.ToLower().Contains(s));
+            staffQuery = staffQuery.Where(u =>
+                u.Name.ToLower().Contains(s) ||
+                u.PhoneNo.ToLower().Contains(s));
         }
 
-        var totalCount = await driversQuery.CountAsync(ct);
-        var pagedDrivers = await driversQuery
-            .OrderBy(d => d.User!.Name)
+        var pageQuery = staffQuery
+            .OrderBy(u => u.Name)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
-
-        var userIds = pagedDrivers.Select(d => d.UserId).ToList();
-
-        var salaryByUser = (await _context.SalaryConfigs
-                .AsNoTracking()
-                .Where(sc => sc.TenantId == tenantId && userIds.Contains(sc.UserId))
-                .ToListAsync(ct))
-            .GroupBy(sc => sc.UserId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.CreatedAt).First());
-
-        var jobCountByDriver = (await _context.Jobs
-                .AsNoTracking()
-                .Where(j => j.TenantId == tenantId && userIds.Contains(j.DriverId))
-                .GroupBy(j => j.DriverId)
-                .Select(g => new { DriverId = g.Key, Count = g.Count() })
-                .ToListAsync(ct))
-            .ToDictionary(x => x.DriverId, x => x.Count);
-
-        var talliesByUser = (await _context.AmountTallies
-                .AsNoTracking()
-                .Where(t => t.TenantId == tenantId && userIds.Contains(t.UserId))
-                .ToListAsync(ct))
-            .GroupBy(t => t.UserId)
-            .ToDictionary(g => g.Key, g => g.ToList());
-
-        var rows = pagedDrivers.Select(d =>
-        {
-            salaryByUser.TryGetValue(d.UserId, out var sc);
-            jobCountByDriver.TryGetValue(d.UserId, out var jCount);
-            talliesByUser.TryGetValue(d.UserId, out var tallies);
-
-            var credits = tallies?
-                .Where(t => t.TransactionType is TransactionType.Salary or TransactionType.Bonus)
-                .Sum(t => t.Amount) ?? 0m;
-
-            var incentives = tallies?.Sum(t => t.Incentive ?? 0m) ?? 0m;
-            var fines = tallies?
-                .Where(t => t.TransactionType is TransactionType.Fine or TransactionType.Withdrawal)
-                .Sum(t => t.Amount) ?? 0m;
-
-            return new DriverPayrollReportRowDto
+            .Select(u => new DriverPayrollProjection
             {
-                UserId = d.UserId,
-                DriverName = d.User?.Name ?? string.Empty,
-                PhoneNo = d.User?.PhoneNo ?? string.Empty,
-                ConfiguredSalary = sc?.SalaryAmount,
-                SalaryType = sc?.SalaryType.ToString(),
-                CompletedJobs = jCount,
-                TotalPaidSalaryAndBonuses = credits,
-                TotalIncentives = incentives,
-                TotalDeductions = fines
-            };
+                UserId = u.UserId,
+                DriverName = u.Name,
+                PhoneNo = u.PhoneNo,
+                ConfiguredSalary = _context.SalaryConfigs
+                    .Where(sc => sc.TenantId == tenantId && sc.UserId == u.UserId && sc.IsActive)
+                    .OrderByDescending(sc => sc.IsTemporaryOverride)
+                    .ThenByDescending(sc => sc.EffectiveFrom)
+                    .ThenByDescending(sc => sc.SalaryConfigId)
+                    .Select(sc => (decimal?)sc.SalaryAmount)
+                    .FirstOrDefault(),
+                SalaryBasis = _context.SalaryConfigs
+                    .Where(sc => sc.TenantId == tenantId && sc.UserId == u.UserId && sc.IsActive)
+                    .OrderByDescending(sc => sc.IsTemporaryOverride)
+                    .ThenByDescending(sc => sc.EffectiveFrom)
+                    .ThenByDescending(sc => sc.SalaryConfigId)
+                    .Select(sc => (SalaryBasisType?)sc.SalaryBasis)
+                    .FirstOrDefault(),
+                CompletedJobs = _context.JobCrewAssignments
+                    .Where(c => c.TenantId == tenantId && c.UserId == u.UserId && c.JobVehicleLog != null)
+                    .Select(c => c.JobVehicleLog!.JobId)
+                    .Distinct()
+                    .Count(),
+                TotalEarnedWages = _context.JobCrewAssignments
+                    .Where(c => c.TenantId == tenantId && c.UserId == u.UserId)
+                    .Sum(c => (decimal?)(c.EarnedAmount + (c.BataAllowance ?? 0m))) ?? 0m,
+                TotalPaidSalaryAndBonuses = _context.AmountTallies
+                    .Where(t => t.TenantId == tenantId && t.UserId == u.UserId && (t.TransactionType == TransactionType.Salary || t.TransactionType == TransactionType.Bonus))
+                    .Sum(t => (decimal?)t.Amount) ?? 0m,
+                TotalIncentives = _context.AmountTallies
+                    .Where(t => t.TenantId == tenantId && t.UserId == u.UserId)
+                    .Sum(t => t.Incentive ?? 0m),
+                TotalDeductions = _context.AmountTallies
+                    .Where(t => t.TenantId == tenantId && t.UserId == u.UserId && (t.TransactionType == TransactionType.Fine || t.TransactionType == TransactionType.Withdrawal))
+                    .Sum(t => (decimal?)t.Amount) ?? 0m
+            });
+
+        var (projected, totalCount) = await PagedQueryHelper.ExecutePagedAsync(
+            staffQuery,
+            pageQuery,
+            filter.NormalizedPageNumber,
+            ct);
+
+        var rows = projected.Select(item => new DriverPayrollReportRowDto
+        {
+            UserId = item.UserId,
+            DriverName = item.DriverName,
+            PhoneNo = item.PhoneNo,
+            ConfiguredSalary = item.ConfiguredSalary,
+            SalaryType = item.SalaryBasis?.ToString(),
+            CompletedJobs = item.CompletedJobs,
+            TotalEarnedWages = item.TotalEarnedWages,
+            TotalPaidSalaryAndBonuses = item.TotalPaidSalaryAndBonuses,
+            TotalIncentives = item.TotalIncentives,
+            TotalDeductions = item.TotalDeductions
         }).ToList();
 
         return PagedResultDto<DriverPayrollReportRowDto>.Create(rows, totalCount, filter.NormalizedPageNumber, filter.NormalizedPageSize);
+    }
+
+    private sealed class DashboardSummaryRawRow
+    {
+        public long TotalVehicles { get; set; }
+        public long ActiveDrivers { get; set; }
+        public long TotalJobs { get; set; }
+        public decimal TotalJobAmount { get; set; }
+        public decimal TotalCollected { get; set; }
+        public decimal TotalDiscount { get; set; }
+        public decimal TotalExpenses { get; set; }
+        public long MaintenanceCount { get; set; }
+    }
+
+    private sealed class FinancialReportProjection
+    {
+        public required string JobKey { get; init; }
+        public DateTime JobDate { get; init; }
+        public List<string> VehicleNumbers { get; init; } = new();
+        public List<string> CrewNames { get; init; } = new();
+        public decimal JobAmount { get; init; }
+        public decimal WaitingCharges { get; init; }
+        public decimal CollectedAmount { get; init; }
+        public decimal Discount { get; init; }
+        public bool HasFullyPaid { get; init; }
+    }
+
+    private sealed class VehicleUtilProjection
+    {
+        public long VehicleId { get; init; }
+        public required string VehicleNumber { get; init; }
+        public string? ModelName { get; init; }
+        public int JobsCount { get; init; }
+        public decimal TotalJobRevenue { get; init; }
+        public decimal TotalExpenses { get; init; }
+        public int MaintenanceCount { get; init; }
+    }
+
+    private sealed class DriverPayrollProjection
+    {
+        public long UserId { get; init; }
+        public required string DriverName { get; init; }
+        public required string PhoneNo { get; init; }
+        public decimal? ConfiguredSalary { get; init; }
+        public SalaryBasisType? SalaryBasis { get; init; }
+        public int CompletedJobs { get; init; }
+        public decimal TotalEarnedWages { get; init; }
+        public decimal TotalPaidSalaryAndBonuses { get; init; }
+        public decimal TotalIncentives { get; init; }
+        public decimal TotalDeductions { get; init; }
     }
 }

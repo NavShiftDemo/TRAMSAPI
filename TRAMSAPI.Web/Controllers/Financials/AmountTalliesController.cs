@@ -25,6 +25,16 @@ public class AmountTalliesController : ApiControllerBase
         return FromServiceResult(result);
     }
 
+    [HttpGet("unsettled-crew")]
+    public async Task<IActionResult> GetUnsettledCrew([FromQuery] long? userId, [FromQuery] long? tenantId, CancellationToken ct)
+    {
+        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+            return error!;
+
+        var result = await _service.GetUnsettledCrewAsync(resolvedTenantId, userId, ct);
+        return FromServiceResult(result);
+    }
+
     [HttpGet("{id:long}")]
     public async Task<IActionResult> GetById(long id, [FromQuery] long? tenantId, CancellationToken ct)
     {

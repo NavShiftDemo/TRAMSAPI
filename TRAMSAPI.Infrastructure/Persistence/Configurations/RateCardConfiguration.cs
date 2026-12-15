@@ -19,33 +19,35 @@ public class RateCardConfiguration : IEntityTypeConfiguration<RateCard>
                .HasColumnName("tenant_id")
                .IsRequired();
 
+        builder.Property(e => e.RateCardName)
+               .HasColumnName("rate_card_name")
+               .HasMaxLength(150)
+               .IsRequired();
+
+        builder.Property(e => e.VehicleTypeId)
+               .HasColumnName("vehicle_type_id");
+
         builder.Property(e => e.VehicleId)
                .HasColumnName("vehicle_id");
 
         builder.Property(e => e.ImplementAssetId)
                .HasColumnName("implement_asset_id");
 
-        builder.Property(e => e.CalculationType_1)
-               .HasColumnName("calculation_type_1")
-               .HasConversion<int>()
-               .IsRequired();
+        builder.Property(e => e.CustomerId)
+               .HasColumnName("customer_id");
 
-        builder.Property(e => e.CalculationType_2)
-               .HasColumnName("calculation_type_2")
-               .HasConversion<int>();
+        builder.Property(e => e.WaitingChargePerHour)
+               .HasColumnName("waiting_charge_per_hour")
+               .HasColumnType("numeric(18,2)");
 
-        builder.Property(e => e.Amount)
-               .HasColumnName("amount")
-               .HasColumnType("numeric(18,2)")
+        builder.Property(e => e.IsActive)
+               .HasColumnName("is_active")
+               .HasDefaultValue(true)
                .IsRequired();
 
         builder.Property(e => e.Description)
                .HasColumnName("description")
                .HasMaxLength(500);
-
-        builder.Property(e => e.WaitingTimeCharge)
-               .HasColumnName("waiting_time_charge")
-               .HasColumnType("numeric(18,2)");
 
         builder.Property(e => e.CreatedAt)
                .HasColumnName("created_at")
@@ -60,6 +62,12 @@ public class RateCardConfiguration : IEntityTypeConfiguration<RateCard>
         builder.Property(e => e.UpdatedBy)
                .HasColumnName("updated_by");
 
+        builder.HasOne(e => e.VehicleType)
+               .WithMany()
+               .HasForeignKey(e => e.VehicleTypeId)
+               .IsRequired(false)
+               .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne(e => e.Vehicle)
                .WithMany(v => v.RateCards)
                .HasForeignKey(e => e.VehicleId)
@@ -69,12 +77,17 @@ public class RateCardConfiguration : IEntityTypeConfiguration<RateCard>
         builder.HasOne(e => e.ImplementAsset)
                .WithMany()
                .HasForeignKey(e => e.ImplementAssetId)
+               .IsRequired(false)
                .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(e => e.IsDelete)
                .HasColumnName("is_delete")
                .HasDefaultValue(false)
                .IsRequired();
+
+        builder.HasIndex(e => new { e.TenantId, e.VehicleTypeId, e.VehicleId })
+               .HasDatabaseName("ix_tb_trams_rate_card_tenant_vtype_veh")
+               .HasFilter("is_delete = false");
 
         builder.HasQueryFilter(e => !e.IsDelete);
     }

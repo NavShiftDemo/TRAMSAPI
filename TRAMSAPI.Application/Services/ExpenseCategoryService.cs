@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using TRAMSAPI.Application.Common.Caching;
 using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Expenses;
 using TRAMSAPI.Application.Interfaces;
@@ -8,16 +10,21 @@ namespace TRAMSAPI.Application.Services;
 
 public class ExpenseCategoryService : BaseService, IExpenseCategoryService
 {
+    private const string CacheScope = "expense-categories";
+
     private readonly IExpenseCategoryRepository _repository;
     private readonly ICurrentUser _currentUser;
+    private readonly IMemoryCache _memoryCache;
 
     public ExpenseCategoryService(
         IExpenseCategoryRepository repository,
         ICurrentUser currentUser,
+        IMemoryCache memoryCache,
         ILogger<ExpenseCategoryService> logger) : base(logger)
     {
         _repository = repository;
         _currentUser = currentUser;
+        _memoryCache = memoryCache;
     }
 
     public Task<ServiceResult<PagedResultDto<ExpenseCategoryDto>>> GetAllAsync(ExpenseCategoryFilterDto filter) =>
@@ -29,7 +36,23 @@ public class ExpenseCategoryService : BaseService, IExpenseCategoryService
             }
 
             var tenantId = ResolveTenantId(filter.TenantId);
-            var categories = await _repository.GetAllByTenantAsync(tenantId, filter);
+            var allCategories = await VersionedCacheHelper.GetOrCreateTenantLookupAsync(
+                _memoryCache,
+                CacheScope,
+                tenantId,
+                () => _repository.GetAllByTenantAsync(tenantId, new ExpenseCategoryFilterDto()));
+
+            IEnumerable<ExpenseCategory> filtered = allCategories;
+            if (filter.IsActive.HasValue)
+                filtered = filtered.Where(c => c.IsActive == filter.IsActive.Value);
+            if (filter.NormalizedSearch is { } search)
+            {
+                filtered = filtered.Where(c =>
+                    c.CategoryName.ToLowerInvariant().Contains(search) ||
+                    (c.Description != null && c.Description.ToLowerInvariant().Contains(search)));
+            }
+
+            var categories = filtered.ToList();
             return ServiceResult<PagedResultDto<ExpenseCategoryDto>>.Ok(
                 ToPagedResult(categories, filter, MapToDto));
         }, "fetching expense categories");
@@ -84,6 +107,7 @@ public class ExpenseCategoryService : BaseService, IExpenseCategoryService
             };
 
             var created = await _repository.AddAsync(category);
+            VersionedCacheHelper.InvalidateLookup(_memoryCache, tenantId, CacheScope);
             return ServiceResult<ExpenseCategoryDto>.Created(MapToDto(created), "Expense category created successfully.");
         }, "creating the expense category");
 
@@ -123,6 +147,7 @@ public class ExpenseCategoryService : BaseService, IExpenseCategoryService
             category.IsActive = request.IsActive;
 
             await _repository.UpdateAsync(category);
+            VersionedCacheHelper.InvalidateLookup(_memoryCache, category.TenantId, CacheScope);
             return ServiceResult<ExpenseCategoryDto>.Ok(MapToDto(category), "Expense category updated successfully.");
         }, "updating the expense category");
 
@@ -153,6 +178,7 @@ public class ExpenseCategoryService : BaseService, IExpenseCategoryService
             }
 
             await _repository.DeleteAsync(category);
+            VersionedCacheHelper.InvalidateLookup(_memoryCache, category.TenantId, CacheScope);
             return ServiceResult<bool>.Ok(true, "Expense category deleted successfully.");
         }, "deleting the expense category");
 

@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using TRAMSAPI.Application.Common.Caching;
 using TRAMSAPI.Application.DTOs;
 using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.Interfaces;
@@ -9,12 +11,16 @@ namespace TRAMSAPI.Application.Services;
 
 public class VehicleTypeService : BaseService, IVehicleTypeService
 {
-    private readonly IVehicleTypeRepository _repository;
+    private const string CacheScope = "vehicle-types";
 
-    public VehicleTypeService(IVehicleTypeRepository repository, ILogger<VehicleTypeService> logger)
+    private readonly IVehicleTypeRepository _repository;
+    private readonly IMemoryCache _memoryCache;
+
+    public VehicleTypeService(IVehicleTypeRepository repository, IMemoryCache memoryCache, ILogger<VehicleTypeService> logger)
         : base(logger)
     {
         _repository = repository;
+        _memoryCache = memoryCache;
     }
 
     public Task<ServiceResult<VehicleTypeResponseDto>> CreateAsync(CreateVehicleTypeDto dto) =>
@@ -44,6 +50,7 @@ public class VehicleTypeService : BaseService, IVehicleTypeService
             };
 
             var created = await _repository.CreateAsync(entity);
+            VersionedCacheHelper.InvalidateLookup(_memoryCache, targetTenantId, CacheScope);
             var loaded = await _repository.GetByIdAsync(created.VehicleTypeId, targetTenantId) ?? created;
             return ServiceResult<VehicleTypeResponseDto>.Created(MapToResponse(loaded), "Vehicle type created successfully.");
         }, "creating vehicle type");
@@ -52,7 +59,11 @@ public class VehicleTypeService : BaseService, IVehicleTypeService
         ExecuteAsync(async () =>
         {
             var effectiveFilter = filter ?? new PaginationFilterDto();
-            var entities = (await _repository.GetAllAsync(tenantId)).ToList();
+            var entities = await VersionedCacheHelper.GetOrCreateTenantLookupAsync(
+                _memoryCache,
+                CacheScope,
+                tenantId,
+                async () => (await _repository.GetAllAsync(tenantId)).ToList());
 
             if (effectiveFilter.NormalizedSearch is { } search)
             {
@@ -106,6 +117,7 @@ public class VehicleTypeService : BaseService, IVehicleTypeService
                 entity.IsDelete = true;
 
             await _repository.UpdateAsync(entity);
+            VersionedCacheHelper.InvalidateLookup(_memoryCache, entity.TenantId, CacheScope);
             var loaded = await _repository.GetByIdAsync(id, tenantId) ?? entity;
             return ServiceResult<VehicleTypeResponseDto>.Ok(MapToResponse(loaded), "Vehicle type updated successfully.");
         }, $"updating vehicle type {id}");
@@ -121,6 +133,8 @@ public class VehicleTypeService : BaseService, IVehicleTypeService
                 return ServiceResult<bool>.Forbidden("Shared global master records (Tenant 0) can only be deleted by system administrators.");
 
             var deleted = await _repository.DeleteAsync(id, existing.TenantId);
+            if (deleted)
+                VersionedCacheHelper.InvalidateLookup(_memoryCache, existing.TenantId, CacheScope);
             return deleted
                 ? ServiceResult<bool>.Ok(true, "Vehicle type deleted successfully.")
                 : ServiceResult<bool>.NotFound($"Vehicle type with ID {id} not found.");

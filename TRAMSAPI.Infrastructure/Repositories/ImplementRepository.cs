@@ -45,15 +45,13 @@ public class ImplementRepository : IImplementRepository
                     t.TypeName.ToLower().Contains(s))));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(m => m.TenantId == tenantId)
             .ThenBy(m => m.ImplementationName)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
-            .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Take(filter.NormalizedPageSize);
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<ImplementationMaster?> GetMasterByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
@@ -119,15 +117,13 @@ public class ImplementRepository : IImplementRepository
                 (a.Description != null && a.Description.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(a => a.CreatedAt)
             .ThenBy(a => a.ImplementCode)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
-            .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Take(filter.NormalizedPageSize);
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<ImplementAsset?> GetAssetByIdAsync(long tenantId, long id, CancellationToken ct = default) =>

@@ -35,15 +35,13 @@ public class IdentityRepository : IIdentityRepository
                 (t.CompanyEmail != null && t.CompanyEmail.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(t => t.CreatedAt)
             .ThenBy(t => t.BusinessName)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
-            .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Take(filter.NormalizedPageSize);
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<TenantMaster?> GetTenantByIdAsync(long tenantId, CancellationToken ct = default) =>
@@ -79,35 +77,58 @@ public class IdentityRepository : IIdentityRepository
         UserFilterDto filter,
         CancellationToken ct = default)
     {
-        var query = _context.Users
+        var baseQuery = _context.Users
             .AsNoTracking()
-            .Where(u => u.TenantId == tenantId)
-            .Include(u => u.UserRoleMappings.Where(m => m.IsActive))
-                .ThenInclude(m => m.Role)
-            .AsQueryable();
+            .Where(u => u.TenantId == tenantId);
 
         if (filter.IsActive.HasValue)
-            query = query.Where(u => u.IsActive == filter.IsActive.Value);
+            baseQuery = baseQuery.Where(u => u.IsActive == filter.IsActive.Value);
 
         if (filter.RoleId.HasValue)
-            query = query.Where(u => u.UserRoleMappings.Any(m => m.IsActive && m.RoleId == filter.RoleId.Value));
+            baseQuery = baseQuery.Where(u => u.UserRoleMappings.Any(m => m.IsActive && m.RoleId == filter.RoleId.Value));
 
         if (filter.NormalizedSearch is { } s)
         {
-            query = query.Where(u =>
+            baseQuery = baseQuery.Where(u =>
                 u.Name.ToLower().Contains(s) ||
                 (u.Email != null && u.Email.ToLower().Contains(s)) ||
                 u.PhoneNo.ToLower().Contains(s));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pageQuery = baseQuery
             .OrderBy(u => u.Name)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(u => new User
+            {
+                UserId = u.UserId,
+                TenantId = u.TenantId,
+                Name = u.Name,
+                Email = u.Email,
+                PhoneNo = u.PhoneNo,
+                AlternatePhoneNo = u.AlternatePhoneNo,
+                Address = u.Address,
+                IsSystemUser = u.IsSystemUser,
+                IsActive = u.IsActive,
+                CreatedAt = u.CreatedAt,
+                UserRoleMappings = u.UserRoleMappings
+                    .Where(m => m.IsActive)
+                    .Select(m => new UserRoleMapping
+                    {
+                        UserRoleId = m.UserRoleId,
+                        RoleId = m.RoleId,
+                        IsActive = m.IsActive,
+                        Role = m.Role == null ? null! : new Role
+                        {
+                            RoleId = m.Role.RoleId,
+                            RoleName = m.Role.RoleName,
+                            IsActive = m.Role.IsActive
+                        }
+                    })
+                    .ToList()
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(baseQuery, pageQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<User?> GetUserByIdAsync(long tenantId, long userId, CancellationToken ct = default) =>
@@ -313,14 +334,12 @@ public class IdentityRepository : IIdentityRepository
                 (r.Description != null && r.Description.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderBy(r => r.RoleName)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
-            .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Take(filter.NormalizedPageSize);
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<Role?> GetRoleByIdAsync(long tenantId, long roleId, CancellationToken ct = default) =>
@@ -380,8 +399,6 @@ public class IdentityRepository : IIdentityRepository
     {
         var query = _context.UserRoleMappings
             .AsNoTracking()
-            .Include(m => m.User)
-            .Include(m => m.Role)
             .Where(m => m.TenantId == tenantId && m.Role != null);
 
         if (!includeSystemRoles)
@@ -403,14 +420,23 @@ public class IdentityRepository : IIdentityRepository
                 (m.Role != null && m.Role.RoleName.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pageQuery = query
             .OrderByDescending(m => m.CreatedAt)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(m => new UserRoleMapping
+            {
+                UserRoleId = m.UserRoleId,
+                TenantId = m.TenantId,
+                UserId = m.UserId,
+                RoleId = m.RoleId,
+                IsActive = m.IsActive,
+                CreatedAt = m.CreatedAt,
+                User = m.User == null ? null! : new User { UserId = m.User.UserId, Name = m.User.Name, Email = m.User.Email },
+                Role = m.Role == null ? null! : new Role { RoleId = m.Role.RoleId, RoleName = m.Role.RoleName, IsSystemRole = m.Role.IsSystemRole }
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pageQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<UserRoleMapping?> GetUserRoleByIdAsync(long tenantId, long userRoleId, CancellationToken ct = default) =>
@@ -514,7 +540,6 @@ public class IdentityRepository : IIdentityRepository
     {
         var query = _context.DriverOperatorDetails
             .AsNoTracking()
-            .Include(d => d.User)
             .Where(d => d.TenantId == tenantId);
 
         if (filter.IsActive.HasValue)
@@ -528,14 +553,25 @@ public class IdentityRepository : IIdentityRepository
                 (d.User != null && (d.User.Name.ToLower().Contains(s) || d.User.PhoneNo.ToLower().Contains(s))));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pageQuery = query
             .OrderByDescending(d => d.CreatedAt)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(d => new DriverOperatorDetail
+            {
+                DriverOperatorId = d.DriverOperatorId,
+                TenantId = d.TenantId,
+                UserId = d.UserId,
+                LicenseNo = d.LicenseNo,
+                LicenseExpiryDate = d.LicenseExpiryDate,
+                ExperienceYears = d.ExperienceYears,
+                Specialization = d.Specialization,
+                IsActive = d.IsActive,
+                CreatedAt = d.CreatedAt,
+                User = d.User == null ? null! : new User { UserId = d.User.UserId, Name = d.User.Name, Email = d.User.Email, PhoneNo = d.User.PhoneNo }
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pageQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<DriverOperatorDetail?> GetDriverByIdAsync(long tenantId, long driverOperatorId, CancellationToken ct = default) =>

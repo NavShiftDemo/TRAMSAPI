@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using TRAMSAPI.Application.Common.Caching;
 using TRAMSAPI.Application.DTOs.Auth;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Domain.Entities;
@@ -10,30 +12,93 @@ namespace TRAMSAPI.Infrastructure.Repositories;
 public class AuthRepository : IAuthRepository
 {
     private readonly ApplicationDbContext _context;
+    private readonly IMemoryCache? _memoryCache;
 
-    public AuthRepository(ApplicationDbContext context)
+    public AuthRepository(ApplicationDbContext context, IMemoryCache? memoryCache = null)
     {
         _context = context;
+        _memoryCache = memoryCache;
     }
 
     public async Task<User?> GetUserByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalizedEmail = email.Trim().ToLowerInvariant();
-        return await _context.Users
-            .Include(u => u.Tenant)
-            .Include(u => u.UserRoleMappings)
-                .ThenInclude(urm => urm.Role)
+        return await QueryLightweightAuthUsers()
             .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail, cancellationToken);
     }
 
     public async Task<User?> GetUserByIdAsync(long userId, CancellationToken cancellationToken = default)
     {
-        return await _context.Users
-            .Include(u => u.Tenant)
-            .Include(u => u.UserRoleMappings)
-                .ThenInclude(urm => urm.Role)
+        return await QueryLightweightAuthUsers()
             .FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
     }
+
+    public async Task<(long TenantId, bool IsUserActive, bool IsTenantActive)?> GetAccountStatusAsync(
+        long userId,
+        CancellationToken cancellationToken = default)
+    {
+        var status = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.UserId == userId)
+            .Select(u => new
+            {
+                u.TenantId,
+                IsUserActive = u.IsActive && !u.IsDelete,
+                IsTenantActive = u.Tenant != null && u.Tenant.IsActive && !u.Tenant.IsDelete
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return status == null
+            ? null
+            : (status.TenantId, status.IsUserActive, status.IsTenantActive);
+    }
+
+    // Projects out large profile_image payloads while retaining active tenant/role metadata for auth.
+    private IQueryable<User> QueryLightweightAuthUsers() =>
+        _context.Users
+            .AsNoTracking()
+            .Select(u => new User
+            {
+                UserId = u.UserId,
+                TenantId = u.TenantId,
+                Name = u.Name,
+                Email = u.Email,
+                PhoneNo = u.PhoneNo,
+                AlternatePhoneNo = u.AlternatePhoneNo,
+                Address = u.Address,
+                PasswordHash = u.PasswordHash,
+                IsSystemUser = u.IsSystemUser,
+                IsActive = u.IsActive,
+                IsDelete = u.IsDelete,
+                Tenant = u.Tenant == null
+                    ? null!
+                    : new TenantMaster
+                    {
+                        TenantId = u.Tenant.TenantId,
+                        BusinessName = u.Tenant.BusinessName,
+                        TenantCode = u.Tenant.TenantCode,
+                        IsActive = u.Tenant.IsActive,
+                        IsDelete = u.Tenant.IsDelete
+                    },
+                UserRoleMappings = u.UserRoleMappings
+                    .Where(m => m.IsActive && !m.IsDelete && m.Role != null && m.Role.IsActive && !m.Role.IsDelete)
+                    .Select(m => new UserRoleMapping
+                    {
+                        UserRoleId = m.UserRoleId,
+                        TenantId = m.TenantId,
+                        UserId = m.UserId,
+                        RoleId = m.RoleId,
+                        IsActive = m.IsActive,
+                        Role = new Role
+                        {
+                            RoleId = m.Role!.RoleId,
+                            RoleName = m.Role.RoleName,
+                            IsSystemRole = m.Role.IsSystemRole,
+                            IsActive = m.Role.IsActive
+                        }
+                    })
+                    .ToList()
+            });
 
     public async Task<List<AllowedMenuDto>> GetAllowedMenusAsync(
         long userId,
@@ -46,15 +111,36 @@ public class AuthRepository : IAuthRepository
         var isFullAccessUser = isSystemUser || roleNames.Any(r =>
             string.Equals(r, "Developer", StringComparison.OrdinalIgnoreCase));
 
-        var menus = await _context.MenuMasters
-            .AsNoTracking()
-            .Where(m => m.IsActive && (isFullAccessUser || !m.IsSystemMenu))
-            .Include(m => m.MenuActionMappings)
-                .ThenInclude(mam => mam.Action)
-            .OrderBy(m => m.ParentMenuId == null ? 0 : 1)
-            .ThenBy(m => m.DisplayOrder)
-            .ThenBy(m => m.MenuName)
-            .ToListAsync(cancellationToken);
+        List<MenuMaster> menus;
+        var allMenusCacheKey = _memoryCache != null
+            ? CacheKeys.MenusAll(VersionedCacheHelper.GetMenuCatalogVersion(_memoryCache))
+            : null;
+
+        if (allMenusCacheKey != null && _memoryCache!.TryGetValue(allMenusCacheKey, out List<MenuMaster>? cachedCatalog) && cachedCatalog != null)
+        {
+            menus = isFullAccessUser
+                ? cachedCatalog
+                : cachedCatalog.Where(m => !m.IsSystemMenu).ToList();
+        }
+        else
+        {
+            var loadedCatalog = await _context.MenuMasters
+                .AsNoTracking()
+                .Where(m => m.IsActive)
+                .Include(m => m.MenuActionMappings)
+                    .ThenInclude(mam => mam.Action)
+                .OrderBy(m => m.ParentMenuId == null ? 0 : 1)
+                .ThenBy(m => m.DisplayOrder)
+                .ThenBy(m => m.MenuName)
+                .ToListAsync(cancellationToken);
+
+            if (allMenusCacheKey != null)
+                _memoryCache!.Set(allMenusCacheKey, loadedCatalog, TimeSpan.FromMinutes(10));
+
+            menus = isFullAccessUser
+                ? loadedCatalog
+                : loadedCatalog.Where(m => !m.IsSystemMenu).ToList();
+        }
 
         if (isFullAccessUser)
         {

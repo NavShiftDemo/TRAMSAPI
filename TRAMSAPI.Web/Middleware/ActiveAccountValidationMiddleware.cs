@@ -46,13 +46,13 @@ public class ActiveAccountValidationMiddleware
 
             if (!memoryCache.TryGetValue(cacheKey, out CachedAccountStatus? accountStatus) || accountStatus == null)
             {
-                var user = await authRepository.GetUserByIdAsync(userId, context.RequestAborted);
-                if (user != null)
+                var status = await authRepository.GetAccountStatusAsync(userId, context.RequestAborted);
+                if (status.HasValue)
                 {
                     accountStatus = new CachedAccountStatus(
-                        user.TenantId,
-                        user.IsActive && !user.IsDelete,
-                        user.Tenant != null && user.Tenant.IsActive && !user.Tenant.IsDelete);
+                        status.Value.TenantId,
+                        status.Value.IsUserActive,
+                        status.Value.IsTenantActive);
 
                     memoryCache.Set(cacheKey, accountStatus, TimeSpan.FromSeconds(60));
                 }

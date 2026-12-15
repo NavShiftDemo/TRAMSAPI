@@ -63,6 +63,16 @@ public class JobsController : ApiControllerBase
         return FromServiceResult(result);
     }
 
+    [HttpGet("crew-candidates")]
+    public async Task<IActionResult> GetCrewCandidates([FromQuery] string? search, [FromQuery] long? tenantId, CancellationToken ct)
+    {
+        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+            return error!;
+
+        var result = await _service.GetCrewCandidatesAsync(resolvedTenantId, search, ct);
+        return FromServiceResult(result);
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateJobRequest request, CancellationToken ct)
     {

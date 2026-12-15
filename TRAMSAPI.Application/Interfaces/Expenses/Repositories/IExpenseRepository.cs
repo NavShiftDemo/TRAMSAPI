@@ -11,6 +11,13 @@ public interface IExpenseRepository
     Task<ExpenseCategory?> GetCategoryAsync(long tenantId, long expenseCategoryId);
     Task<bool> VehicleExistsAsync(long tenantId, long vehicleId);
     Task<VehicleMaintenanceRecord?> GetMaintenanceRecordAsync(long tenantId, long maintenanceRecordId);
+    Task<string?> ValidateExpenseReferencesAsync(
+        long tenantId,
+        long expenseCategoryId,
+        bool isForVehicle,
+        long? vehicleId,
+        long? vehicleMaintenanceRecordId,
+        long? currentCategoryId);
     Task<Expense> AddAsync(Expense expense);
     Task UpdateAsync(Expense expense);
     Task DeleteAsync(Expense expense);

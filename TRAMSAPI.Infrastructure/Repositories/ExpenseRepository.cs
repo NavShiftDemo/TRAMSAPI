@@ -25,21 +25,40 @@ public class ExpenseRepository : IExpenseRepository
         {
             var query = ApplyFilter(_context.Expenses.AsNoTracking(), tenantId, filter);
 
-            var totalCount = await query.CountAsync();
-
             var pageNumber = Math.Max(1, filter.PageNumber);
             var pageSize = Math.Clamp(filter.PageSize, 1, 100);
 
-            var items = await query
-                .Include(e => e.ExpenseCategory)
-                .Include(e => e.Vehicle)
+            var pagedQuery = query
                 .OrderByDescending(e => e.ExpenseDate)
                 .ThenByDescending(e => e.ExpenseId)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
-                .ToListAsync();
+                .Select(e => new Expense
+                {
+                    ExpenseId = e.ExpenseId,
+                    TenantId = e.TenantId,
+                    ExpenseCategoryId = e.ExpenseCategoryId,
+                    IsForVehicle = e.IsForVehicle,
+                    VehicleId = e.VehicleId,
+                    VehicleMaintenanceRecordId = e.VehicleMaintenanceRecordId,
+                    ExpenseDate = e.ExpenseDate,
+                    Title = e.Title,
+                    Amount = e.Amount,
+                    PaymentMode = e.PaymentMode,
+                    VendorName = e.VendorName,
+                    BillNumber = e.BillNumber,
+                    Description = e.Description,
+                    CreatedAt = e.CreatedAt,
+                    CreatedBy = e.CreatedBy,
+                    ExpenseCategory = e.ExpenseCategory == null
+                        ? null!
+                        : new ExpenseCategory { ExpenseCategoryId = e.ExpenseCategory.ExpenseCategoryId, CategoryName = e.ExpenseCategory.CategoryName },
+                    Vehicle = e.Vehicle == null
+                        ? null
+                        : new Vehicle { VehicleId = e.Vehicle.VehicleId, VehicleNumber = e.Vehicle.VehicleNumber }
+                });
 
-            return ((IReadOnlyList<Expense>)items, totalCount);
+            return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, pageNumber);
         }, nameof(GetPagedAsync), tenantId);
 
     public Task<Expense?> GetByIdAsync(long tenantId, long expenseId) =>
@@ -102,6 +121,57 @@ public class ExpenseRepository : IExpenseRepository
                 .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.VehicleMaintenanceRecordId == maintenanceRecordId),
             nameof(GetMaintenanceRecordAsync),
             tenantId);
+
+    public Task<string?> ValidateExpenseReferencesAsync(
+        long tenantId,
+        long expenseCategoryId,
+        bool isForVehicle,
+        long? vehicleId,
+        long? vehicleMaintenanceRecordId,
+        long? currentCategoryId) =>
+        ExecuteAsync<string?>(async () =>
+        {
+            var check = await _context.ExpenseCategories
+                .AsNoTracking()
+                .Where(c => (c.TenantId == tenantId || c.TenantId == 0) && c.ExpenseCategoryId == expenseCategoryId)
+                .Select(c => new
+                {
+                    CategoryActive = c.IsActive,
+                    VehicleExists = vehicleId.HasValue
+                        ? _context.Vehicles.Any(v => v.TenantId == tenantId && v.VehicleId == vehicleId.Value)
+                        : true,
+                    MaintVehicleId = vehicleMaintenanceRecordId.HasValue
+                        ? _context.VehicleMaintenanceRecords
+                            .Where(m => m.TenantId == tenantId && m.VehicleMaintenanceRecordId == vehicleMaintenanceRecordId.Value)
+                            .Select(m => (long?)m.VehicleId)
+                            .FirstOrDefault()
+                        : (long?)null
+                })
+                .FirstOrDefaultAsync();
+
+            if (check == null)
+                return "Invalid expense category.";
+
+            if (!check.CategoryActive && expenseCategoryId != currentCategoryId)
+                return "Selected expense category is inactive.";
+
+            if (!isForVehicle && (vehicleId.HasValue || vehicleMaintenanceRecordId.HasValue))
+                return "VehicleId and VehicleMaintenanceRecordId can only be set when IsForVehicle is true.";
+
+            if (vehicleId.HasValue && !check.VehicleExists)
+                return "Invalid vehicle.";
+
+            if (vehicleMaintenanceRecordId.HasValue)
+            {
+                if (!check.MaintVehicleId.HasValue)
+                    return "Invalid vehicle maintenance record.";
+
+                if (vehicleId.HasValue && check.MaintVehicleId.Value != vehicleId.Value)
+                    return "The specified maintenance record does not belong to the selected vehicle.";
+            }
+
+            return null;
+        }, nameof(ValidateExpenseReferencesAsync), tenantId);
 
     public Task<Expense> AddAsync(Expense expense) =>
         ExecuteAsync(async () =>
