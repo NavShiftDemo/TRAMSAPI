@@ -62,6 +62,7 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.Property<long?>("MenuId")
                         .HasColumnType("bigint")
                         .HasColumnName("menu_id");
+
                     b.Property<long?>("RoleId")
                         .HasColumnType("bigint")
                         .HasColumnName("role_id");

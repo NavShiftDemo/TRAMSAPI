@@ -23,7 +23,7 @@ public interface IOperationsRepository
     Task<(decimal Collected, decimal Discount, int ActiveCount)> GetActiveJobPaymentTotalsAsync(long tenantId, long jobId, long? excludePaymentId = null, CancellationToken ct = default);
     Task<bool> HasActiveAmountTallyForJobAsync(long tenantId, long jobId, CancellationToken ct = default);
     Task<RateCard?> GetJobVehicleLogRateCardAsync(long tenantId, long jobId, long jobVehicleLogId, CancellationToken ct = default);
-    Task<bool> HasOverlappingInProgressLogAsync(long tenantId, long vehicleId, DateTime startTimeUtc, DateTime endTimeUtc, long? excludeJobId = null, CancellationToken ct = default);
+    Task<(bool VehicleConflict, bool ImplementConflict)> GetInProgressAssetConflictAsync(long tenantId, long vehicleId, long? implementAssetId, DateTime? startTimeUtc, DateTime? endTimeUtc, long? excludeJobId = null, CancellationToken ct = default);
     Task SyncAssetAssignedStatusesAsync(long tenantId, IReadOnlyCollection<long> vehicleIds, IReadOnlyCollection<long> implementAssetIds, CancellationToken ct = default);
     Task<Job> AddJobAsync(Job entity, CancellationToken ct = default);
     Task UpdateJobAsync(Job entity, IReadOnlyList<JobVehicleLog>? newLogs = null, CancellationToken ct = default);
@@ -52,7 +52,7 @@ public interface IOperationsRepository
     Task<HashSet<long>> GetCompatibleImplementIdsAsync(long tenantId, long vehicleTypeId, IReadOnlyCollection<long> implementAssetIds, CancellationToken ct = default);
     Task<ImplementAsset?> GetImplementAssetByIdAsync(long tenantId, long implementAssetId, CancellationToken ct = default);
     Task<IReadOnlyList<JobImplementOptionDto>> GetCompatibleImplementsAsync(long tenantId, long vehicleTypeId, CancellationToken ct = default);
-    Task<IReadOnlyList<RateCard>> GetRateCardsForVehicleSetupAsync(long tenantId, long vehicleId, long vehicleTypeId, long? implementAssetId, CancellationToken ct = default);
+    Task<IReadOnlyList<RateCard>> GetRateCardsForVehicleSetupAsync(long tenantId, long vehicleId, long vehicleTypeId, long? implementAssetId, long? customerId = null, CancellationToken ct = default);
     Task<Dictionary<long, RateCard>> GetRateCardsByIdsAsync(long tenantId, IReadOnlyCollection<long> rateCardIds, CancellationToken ct = default);
     Task<decimal?> GetLastJobEndReadingAsync(long tenantId, long vehicleId, long? implementAssetId, CancellationToken ct = default);
     Task<HashSet<long>> GetActiveUserIdsAsync(long tenantId, IReadOnlyCollection<long> userIds, CancellationToken ct = default);
@@ -78,7 +78,7 @@ public interface IJobService
 {
     Task<ServiceResult<PagedResultDto<JobDto>>> GetAllAsync(long tenantId, JobFilterDto filter, CancellationToken ct = default);
     Task<ServiceResult<JobDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default);
-    Task<ServiceResult<JobVehicleSetupDto>> GetVehicleSetupAsync(long tenantId, long vehicleId, long? implementAssetId = null, CancellationToken ct = default);
+    Task<ServiceResult<JobVehicleSetupDto>> GetVehicleSetupAsync(long tenantId, long vehicleId, long? implementAssetId = null, long? customerId = null, CancellationToken ct = default);
     Task<ServiceResult<PagedResultDto<CustomerDropdownDto>>> GetCustomersAsync(long tenantId, PaginationFilterDto filter, CancellationToken ct = default);
     Task<ServiceResult<IReadOnlyList<CrewCandidateDropdownDto>>> GetCrewCandidatesAsync(long tenantId, string? search = null, CancellationToken ct = default);
     Task<ServiceResult<JobDto>> CreateAsync(long tenantId, long actorUserId, CreateJobRequest request, CancellationToken ct = default);

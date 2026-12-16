@@ -471,29 +471,39 @@ public class OperationsRepository : IOperationsRepository
             .Select(l => l.RateCard!)
             .FirstOrDefaultAsync(ct);
 
-    public Task<bool> HasOverlappingInProgressLogAsync(
+    public async Task<(bool VehicleConflict, bool ImplementConflict)> GetInProgressAssetConflictAsync(
         long tenantId,
         long vehicleId,
-        DateTime startTimeUtc,
-        DateTime endTimeUtc,
+        long? implementAssetId,
+        DateTime? startTimeUtc,
+        DateTime? endTimeUtc,
         long? excludeJobId = null,
         CancellationToken ct = default)
     {
         var query = _context.JobVehicleLogs
             .AsNoTracking()
             .Where(l => l.TenantId == tenantId &&
-                        l.VehicleId == vehicleId &&
                         l.Job != null &&
-                        l.Job.JobStatus == JobStatusType.In_Progress &&
-                        l.StartTime.HasValue &&
-                        l.EndTime.HasValue &&
-                        l.StartTime.Value < endTimeUtc &&
-                        l.EndTime.Value > startTimeUtc);
+                        l.Job.JobStatus == JobStatusType.In_Progress);
 
         if (excludeJobId.HasValue)
             query = query.Where(l => l.JobId != excludeJobId.Value);
 
-        return query.AnyAsync(ct);
+        if (startTimeUtc.HasValue && endTimeUtc.HasValue)
+        {
+            query = query.Where(l =>
+                !l.StartTime.HasValue ||
+                !l.EndTime.HasValue ||
+                (l.StartTime.Value < endTimeUtc.Value && l.EndTime.Value > startTimeUtc.Value));
+        }
+
+        if (await query.AnyAsync(l => l.VehicleId == vehicleId, ct))
+            return (true, false);
+
+        var implementConflict = implementAssetId.HasValue &&
+            await query.AnyAsync(l => l.ImplementAssetId == implementAssetId.Value, ct);
+
+        return (false, implementConflict);
     }
 
     public async Task SyncAssetAssignedStatusesAsync(
@@ -1081,6 +1091,7 @@ public class OperationsRepository : IOperationsRepository
         long vehicleId,
         long vehicleTypeId,
         long? implementAssetId,
+        long? customerId = null,
         CancellationToken ct = default)
     {
         var cards = await _context.RateCards
@@ -1091,13 +1102,15 @@ public class OperationsRepository : IOperationsRepository
             .Include(r => r.Items)
             .Where(r => r.TenantId == tenantId &&
                         r.IsActive &&
+                        (!customerId.HasValue ? r.CustomerId == null : (!r.CustomerId.HasValue || r.CustomerId == customerId.Value)) &&
                         ((implementAssetId.HasValue && r.ImplementAssetId == implementAssetId.Value) ||
                          (r.VehicleId == vehicleId && (!implementAssetId.HasValue || r.ImplementAssetId == null)) ||
                          (r.VehicleTypeId == vehicleTypeId && r.VehicleId == null && r.ImplementAssetId == null)))
             .ToListAsync(ct);
 
         return cards
-            .OrderByDescending(r => r.ImplementAssetId.HasValue && implementAssetId.HasValue && r.ImplementAssetId == implementAssetId ? 3 : 0)
+            .OrderByDescending(r => customerId.HasValue && r.CustomerId == customerId.Value ? 4 : 0)
+            .ThenByDescending(r => r.ImplementAssetId.HasValue && implementAssetId.HasValue && r.ImplementAssetId == implementAssetId ? 3 : 0)
             .ThenByDescending(r => r.VehicleId == vehicleId ? 2 : 0)
             .ThenByDescending(r => r.CreatedAt)
             .ToList();

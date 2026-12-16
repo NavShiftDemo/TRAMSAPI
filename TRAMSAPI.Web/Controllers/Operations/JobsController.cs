@@ -40,6 +40,7 @@ public class JobsController : ApiControllerBase
     public async Task<IActionResult> GetVehicleSetup(
         [FromQuery] long vehicleId,
         [FromQuery] long? implementAssetId,
+        [FromQuery] long? customerId,
         [FromQuery] long? tenantId,
         CancellationToken ct)
     {
@@ -49,7 +50,7 @@ public class JobsController : ApiControllerBase
         if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
             return error!;
 
-        var result = await _service.GetVehicleSetupAsync(resolvedTenantId, vehicleId, implementAssetId, ct);
+        var result = await _service.GetVehicleSetupAsync(resolvedTenantId, vehicleId, implementAssetId, customerId, ct);
         return FromServiceResult(result);
     }
 

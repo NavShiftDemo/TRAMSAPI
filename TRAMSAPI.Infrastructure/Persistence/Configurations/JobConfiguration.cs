@@ -46,6 +46,7 @@ public class JobConfiguration : IEntityTypeConfiguration<Job>
                .HasColumnName("job_status")
                .HasConversion<int>()
                .HasDefaultValue(JobStatusType.Scheduled)
+               .HasSentinel((JobStatusType)0)
                .IsRequired();
 
         builder.Property(e => e.SubtotalAmount)
