@@ -176,6 +176,8 @@ public class AmountTallyService : BaseService, IAmountTallyService
                     return ServiceResult<AmountTallyDto>.NotFound($"Crew assignment {request.JobCrewId.Value} not found.");
                 if (crew.UserId != request.UserId)
                     return ServiceResult<AmountTallyDto>.BadRequest("Selected crew assignment belongs to a different staff user.");
+                if (crew.IsSettled)
+                    return ServiceResult<AmountTallyDto>.Conflict("Selected crew wage assignment has already been settled.");
             }
 
             var entity = new AmountTally

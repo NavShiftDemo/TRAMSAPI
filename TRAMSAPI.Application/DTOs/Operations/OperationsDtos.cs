@@ -320,6 +320,8 @@ public class JobDto
     public decimal SubtotalAmount { get; set; }
     public decimal AdditionalAmount { get; set; }
     public decimal TotalAmount { get; set; }
+    public decimal PaidAmount { get; set; }
+    public decimal BalanceAmount { get; set; }
     public string? Notes { get; set; }
     public string? VehicleSummary { get; set; }
     public string? CrewSummary { get; set; }
@@ -456,7 +458,7 @@ public class CreateAdditionalJobRequest
     public DateTime WaitingEndTime { get; set; }
 
     [Range(typeof(decimal), "0", "999999999999.99")]
-    public decimal Amount { get; set; }
+    public decimal? Amount { get; set; }
 
     [MaxLength(255)]
     public string? Reason { get; set; }
@@ -471,7 +473,7 @@ public class UpdateAdditionalJobRequest
     public DateTime WaitingEndTime { get; set; }
 
     [Range(typeof(decimal), "0", "999999999999.99")]
-    public decimal Amount { get; set; }
+    public decimal? Amount { get; set; }
 
     [MaxLength(255)]
     public string? Reason { get; set; }

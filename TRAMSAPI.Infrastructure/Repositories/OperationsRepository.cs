@@ -229,6 +229,8 @@ public class OperationsRepository : IOperationsRepository
                 SubtotalAmount = j.SubtotalAmount,
                 AdditionalAmount = j.AdditionalAmount,
                 TotalAmount = j.TotalAmount,
+                PaidAmount = j.JobPayments.Sum(p => (decimal?)p.CollectedAmount) ?? 0m,
+                DiscountAmount = j.JobPayments.Sum(p => p.Discount ?? 0m),
                 Notes = j.Notes,
                 CreatedAt = j.CreatedAt,
                 UpdatedAt = j.UpdatedAt
@@ -267,6 +269,8 @@ public class OperationsRepository : IOperationsRepository
                 SubtotalAmount = j.SubtotalAmount,
                 AdditionalAmount = j.AdditionalAmount,
                 TotalAmount = j.TotalAmount,
+                PaidAmount = j.JobPayments.Sum(p => (decimal?)p.CollectedAmount) ?? 0m,
+                DiscountAmount = j.JobPayments.Sum(p => p.Discount ?? 0m),
                 Notes = j.Notes,
                 CreatedAt = j.CreatedAt,
                 UpdatedAt = j.UpdatedAt
@@ -380,6 +384,8 @@ public class OperationsRepository : IOperationsRepository
             SubtotalAmount = h.SubtotalAmount,
             AdditionalAmount = h.AdditionalAmount,
             TotalAmount = h.TotalAmount,
+            PaidAmount = h.PaidAmount,
+            BalanceAmount = Math.Max(0m, h.TotalAmount - h.PaidAmount - h.DiscountAmount),
             Notes = h.Notes,
             VehicleSummary = vehicles.Count > 0 ? string.Join(", ", vehicles) : null,
             CrewSummary = crew.Count > 0 ? string.Join(", ", crew) : null,
@@ -418,6 +424,159 @@ public class OperationsRepository : IOperationsRepository
     public Task<bool> JobVehicleLogBelongsToJobAsync(long tenantId, long jobId, long jobVehicleLogId, CancellationToken ct = default) =>
         _context.JobVehicleLogs.AnyAsync(l => l.TenantId == tenantId && l.JobId == jobId && l.JobVehicleLogId == jobVehicleLogId, ct);
 
+    public async Task<HashSet<long>> GetActiveAdditionalLogIdsAsync(long tenantId, long jobId, CancellationToken ct = default)
+    {
+        var ids = await _context.AdditionalJobs
+            .AsNoTracking()
+            .Where(a => a.TenantId == tenantId && a.JobId == jobId && a.JobVehicleLogId.HasValue)
+            .Select(a => a.JobVehicleLogId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+
+        return ids.ToHashSet();
+    }
+
+    public async Task<(decimal Collected, decimal Discount, int ActiveCount)> GetActiveJobPaymentTotalsAsync(
+        long tenantId,
+        long jobId,
+        long? excludePaymentId = null,
+        CancellationToken ct = default)
+    {
+        var query = _context.JobPayments
+            .AsNoTracking()
+            .Where(p => p.TenantId == tenantId && p.JobId == jobId);
+
+        if (excludePaymentId.HasValue)
+            query = query.Where(p => p.JobPaymentId != excludePaymentId.Value);
+
+        var rows = await query
+            .Select(p => new { p.CollectedAmount, Discount = p.Discount ?? 0m })
+            .ToListAsync(ct);
+
+        return (rows.Sum(r => r.CollectedAmount), rows.Sum(r => r.Discount), rows.Count);
+    }
+
+    public Task<bool> HasActiveAmountTallyForJobAsync(long tenantId, long jobId, CancellationToken ct = default) =>
+        _context.AmountTallies.AnyAsync(t =>
+            t.TenantId == tenantId &&
+            t.JobCrewId.HasValue &&
+            t.JobCrewAssignment != null &&
+            t.JobCrewAssignment.JobVehicleLog != null &&
+            t.JobCrewAssignment.JobVehicleLog.JobId == jobId, ct);
+
+    public Task<RateCard?> GetJobVehicleLogRateCardAsync(long tenantId, long jobId, long jobVehicleLogId, CancellationToken ct = default) =>
+        _context.JobVehicleLogs
+            .AsNoTracking()
+            .Where(l => l.TenantId == tenantId && l.JobId == jobId && l.JobVehicleLogId == jobVehicleLogId && l.RateCard != null)
+            .Select(l => l.RateCard!)
+            .FirstOrDefaultAsync(ct);
+
+    public Task<bool> HasOverlappingInProgressLogAsync(
+        long tenantId,
+        long vehicleId,
+        DateTime startTimeUtc,
+        DateTime endTimeUtc,
+        long? excludeJobId = null,
+        CancellationToken ct = default)
+    {
+        var query = _context.JobVehicleLogs
+            .AsNoTracking()
+            .Where(l => l.TenantId == tenantId &&
+                        l.VehicleId == vehicleId &&
+                        l.Job != null &&
+                        l.Job.JobStatus == JobStatusType.In_Progress &&
+                        l.StartTime.HasValue &&
+                        l.EndTime.HasValue &&
+                        l.StartTime.Value < endTimeUtc &&
+                        l.EndTime.Value > startTimeUtc);
+
+        if (excludeJobId.HasValue)
+            query = query.Where(l => l.JobId != excludeJobId.Value);
+
+        return query.AnyAsync(ct);
+    }
+
+    public async Task SyncAssetAssignedStatusesAsync(
+        long tenantId,
+        IReadOnlyCollection<long> vehicleIds,
+        IReadOnlyCollection<long> implementAssetIds,
+        CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var distinctVehicleIds = vehicleIds.Where(id => id > 0).Distinct().ToList();
+        if (distinctVehicleIds.Count > 0)
+        {
+            var activeInProgressVehicleIds = (await _context.JobVehicleLogs
+                .AsNoTracking()
+                .Where(l => l.TenantId == tenantId &&
+                            distinctVehicleIds.Contains(l.VehicleId) &&
+                            l.Job != null &&
+                            l.Job.JobStatus == JobStatusType.In_Progress)
+                .Select(l => l.VehicleId)
+                .Distinct()
+                .ToListAsync(ct)).ToHashSet();
+
+            var vehicles = await _context.Vehicles
+                .Where(v => v.TenantId == tenantId && distinctVehicleIds.Contains(v.VehicleId))
+                .ToListAsync(ct);
+
+            foreach (var v in vehicles)
+            {
+                if (v.VehicleStatus == Status.Inactive || v.VehicleStatus == Status.Maintenance)
+                    continue;
+
+                var shouldBeAssigned = activeInProgressVehicleIds.Contains(v.VehicleId);
+                if (shouldBeAssigned && v.VehicleStatus != Status.Assigned)
+                {
+                    v.VehicleStatus = Status.Assigned;
+                    v.UpdatedAt = now;
+                }
+                else if (!shouldBeAssigned && v.VehicleStatus == Status.Assigned)
+                {
+                    v.VehicleStatus = Status.Available;
+                    v.UpdatedAt = now;
+                }
+            }
+        }
+
+        var distinctImplIds = implementAssetIds.Where(id => id > 0).Distinct().ToList();
+        if (distinctImplIds.Count > 0)
+        {
+            var activeInProgressImplIds = (await _context.JobVehicleLogs
+                .AsNoTracking()
+                .Where(l => l.TenantId == tenantId &&
+                            l.ImplementAssetId.HasValue &&
+                            distinctImplIds.Contains(l.ImplementAssetId.Value) &&
+                            l.Job != null &&
+                            l.Job.JobStatus == JobStatusType.In_Progress)
+                .Select(l => l.ImplementAssetId!.Value)
+                .Distinct()
+                .ToListAsync(ct)).ToHashSet();
+
+            var assets = await _context.ImplementAssets
+                .Where(a => a.TenantId == tenantId && distinctImplIds.Contains(a.ImplementAssetId))
+                .ToListAsync(ct);
+
+            foreach (var a in assets)
+            {
+                if (a.Status == Status.Inactive || a.Status == Status.Maintenance)
+                    continue;
+
+                var shouldBeAssigned = activeInProgressImplIds.Contains(a.ImplementAssetId);
+                if (shouldBeAssigned && a.Status != Status.Assigned)
+                {
+                    a.Status = Status.Assigned;
+                }
+                else if (!shouldBeAssigned && a.Status == Status.Assigned)
+                {
+                    a.Status = Status.Available;
+                }
+            }
+        }
+
+        await _context.SaveChangesAsync(ct);
+    }
+
     public async Task<Job> AddJobAsync(Job entity, CancellationToken ct = default)
     {
         await _context.ExecuteInTransactionAsync(async token =>
@@ -437,17 +596,111 @@ public class OperationsRepository : IOperationsRepository
         {
             await _context.ExecuteInTransactionAsync(async token =>
             {
-                foreach (var oldLog in entity.VehicleLogs.ToList())
+                var existingLogsById = entity.VehicleLogs
+                    .Where(l => l.JobVehicleLogId > 0)
+                    .ToDictionary(l => l.JobVehicleLogId);
+
+                var keptLogIds = new HashSet<long>();
+
+                foreach (var incomingLog in newLogs)
+                {
+                    if (incomingLog.JobVehicleLogId > 0 && existingLogsById.TryGetValue(incomingLog.JobVehicleLogId, out var existingLog))
+                    {
+                        keptLogIds.Add(existingLog.JobVehicleLogId);
+
+                        existingLog.WorkDate = incomingLog.WorkDate;
+                        existingLog.VehicleId = incomingLog.VehicleId;
+                        existingLog.ImplementAssetId = incomingLog.ImplementAssetId;
+                        existingLog.RateCardId = incomingLog.RateCardId;
+                        existingLog.StartReading = incomingLog.StartReading;
+                        existingLog.EndReading = incomingLog.EndReading;
+                        existingLog.StartTime = incomingLog.StartTime;
+                        existingLog.EndTime = incomingLog.EndTime;
+                        existingLog.LineTotalAmount = incomingLog.LineTotalAmount;
+                        existingLog.Remarks = incomingLog.Remarks;
+
+                        // Diff BillingItems
+                        var existingBillingById = existingLog.BillingItems
+                            .Where(b => b.JobBillingItemId > 0)
+                            .ToDictionary(b => b.JobBillingItemId);
+                        var keptBillingIds = new HashSet<long>();
+
+                        foreach (var incomingBi in incomingLog.BillingItems)
+                        {
+                            if (incomingBi.JobBillingItemId > 0 && existingBillingById.TryGetValue(incomingBi.JobBillingItemId, out var existingBi))
+                            {
+                                keptBillingIds.Add(existingBi.JobBillingItemId);
+                                existingBi.ChargeType = incomingBi.ChargeType;
+                                existingBi.UnitType = incomingBi.UnitType;
+                                existingBi.Quantity = incomingBi.Quantity;
+                                existingBi.RatePerUnit = incomingBi.RatePerUnit;
+                                existingBi.Amount = incomingBi.Amount;
+                                existingBi.Description = incomingBi.Description;
+                            }
+                            else
+                            {
+                                incomingBi.JobBillingItemId = 0;
+                                incomingBi.JobVehicleLogId = existingLog.JobVehicleLogId;
+                                existingLog.BillingItems.Add(incomingBi);
+                            }
+                        }
+
+                        foreach (var oldBi in existingLog.BillingItems.Where(b => b.JobBillingItemId > 0 && !keptBillingIds.Contains(b.JobBillingItemId)))
+                        {
+                            oldBi.IsDelete = true;
+                        }
+
+                        // Diff CrewAssignments (preserve IsSettled)
+                        var existingCrewById = existingLog.CrewAssignments
+                            .Where(c => c.JobCrewId > 0)
+                            .ToDictionary(c => c.JobCrewId);
+                        var keptCrewIds = new HashSet<long>();
+
+                        foreach (var incomingCrew in incomingLog.CrewAssignments)
+                        {
+                            if (incomingCrew.JobCrewId > 0 && existingCrewById.TryGetValue(incomingCrew.JobCrewId, out var existingCrew))
+                            {
+                                keptCrewIds.Add(existingCrew.JobCrewId);
+                                if (!existingCrew.IsSettled)
+                                {
+                                    existingCrew.UserId = incomingCrew.UserId;
+                                    existingCrew.CrewRoleType = incomingCrew.CrewRoleType;
+                                    existingCrew.SalaryConfigId = incomingCrew.SalaryConfigId;
+                                    existingCrew.EarnedAmount = incomingCrew.EarnedAmount;
+                                    existingCrew.BataAllowance = incomingCrew.BataAllowance;
+                                }
+                            }
+                            else
+                            {
+                                incomingCrew.JobCrewId = 0;
+                                incomingCrew.JobVehicleLogId = existingLog.JobVehicleLogId;
+                                existingLog.CrewAssignments.Add(incomingCrew);
+                            }
+                        }
+
+                        foreach (var oldCrew in existingLog.CrewAssignments.Where(c => c.JobCrewId > 0 && !keptCrewIds.Contains(c.JobCrewId)))
+                        {
+                            if (!oldCrew.IsSettled)
+                            {
+                                oldCrew.IsDelete = true;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        incomingLog.JobVehicleLogId = 0;
+                        incomingLog.JobId = entity.JobId;
+                        foreach (var bi in incomingLog.BillingItems) bi.JobBillingItemId = 0;
+                        foreach (var ca in incomingLog.CrewAssignments) ca.JobCrewId = 0;
+                        entity.VehicleLogs.Add(incomingLog);
+                    }
+                }
+
+                foreach (var oldLog in existingLogsById.Values.Where(l => !keptLogIds.Contains(l.JobVehicleLogId)))
                 {
                     oldLog.IsDelete = true;
                     foreach (var bi in oldLog.BillingItems) bi.IsDelete = true;
                     foreach (var ca in oldLog.CrewAssignments) ca.IsDelete = true;
-                }
-
-                foreach (var newLog in newLogs)
-                {
-                    newLog.JobId = entity.JobId;
-                    entity.VehicleLogs.Add(newLog);
                 }
 
                 await _context.SaveChangesAsync(token);
@@ -855,6 +1108,7 @@ public class OperationsRepository : IOperationsRepository
         var ids = rateCardIds.Distinct().ToList();
         return await _context.RateCards
             .AsNoTracking()
+            .Include(r => r.Items)
             .Where(r => r.TenantId == tenantId && ids.Contains(r.RateCardId))
             .ToDictionaryAsync(r => r.RateCardId, ct);
     }
@@ -976,6 +1230,8 @@ public class OperationsRepository : IOperationsRepository
         public decimal SubtotalAmount { get; init; }
         public decimal AdditionalAmount { get; init; }
         public decimal TotalAmount { get; init; }
+        public decimal PaidAmount { get; init; }
+        public decimal DiscountAmount { get; init; }
         public string? Notes { get; init; }
         public DateTime CreatedAt { get; init; }
         public DateTime? UpdatedAt { get; init; }

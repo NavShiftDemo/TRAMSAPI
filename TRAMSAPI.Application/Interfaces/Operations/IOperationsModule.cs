@@ -19,6 +19,12 @@ public interface IOperationsRepository
     Task<Job?> GetJobByKeyAsync(long tenantId, string jobKey, CancellationToken ct = default);
     Task<bool> JobExistsAsync(long tenantId, long jobId, CancellationToken ct = default);
     Task<bool> JobVehicleLogBelongsToJobAsync(long tenantId, long jobId, long jobVehicleLogId, CancellationToken ct = default);
+    Task<HashSet<long>> GetActiveAdditionalLogIdsAsync(long tenantId, long jobId, CancellationToken ct = default);
+    Task<(decimal Collected, decimal Discount, int ActiveCount)> GetActiveJobPaymentTotalsAsync(long tenantId, long jobId, long? excludePaymentId = null, CancellationToken ct = default);
+    Task<bool> HasActiveAmountTallyForJobAsync(long tenantId, long jobId, CancellationToken ct = default);
+    Task<RateCard?> GetJobVehicleLogRateCardAsync(long tenantId, long jobId, long jobVehicleLogId, CancellationToken ct = default);
+    Task<bool> HasOverlappingInProgressLogAsync(long tenantId, long vehicleId, DateTime startTimeUtc, DateTime endTimeUtc, long? excludeJobId = null, CancellationToken ct = default);
+    Task SyncAssetAssignedStatusesAsync(long tenantId, IReadOnlyCollection<long> vehicleIds, IReadOnlyCollection<long> implementAssetIds, CancellationToken ct = default);
     Task<Job> AddJobAsync(Job entity, CancellationToken ct = default);
     Task UpdateJobAsync(Job entity, IReadOnlyList<JobVehicleLog>? newLogs = null, CancellationToken ct = default);
     Task SoftDeleteJobAsync(Job entity, CancellationToken ct = default);
