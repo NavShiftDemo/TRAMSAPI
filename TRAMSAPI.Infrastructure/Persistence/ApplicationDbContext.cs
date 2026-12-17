@@ -422,6 +422,18 @@ public class ApplicationDbContext : DbContext
                 .Select(a => a.ImplementCode),
             ct);
 
+    internal async Task<string> PreviewNextImplementCodeAsync(long tenantId, CancellationToken ct = default)
+    {
+        var existingCodes = await ImplementAssets
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(a => a.TenantId == tenantId && a.ImplementCode.ToUpper().StartsWith("IMP-"))
+            .Select(a => a.ImplementCode)
+            .ToListAsync(ct);
+
+        return FormatNextSequentialCode(existingCodes, "IMP-");
+    }
+
     private async Task<string> GenerateNextCodeAsync(
         int scope,
         long tenantId,

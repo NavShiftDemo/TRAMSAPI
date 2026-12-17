@@ -138,6 +138,9 @@ public class ImplementRepository : IImplementRepository
             (!excludeId.HasValue || a.ImplementAssetId != excludeId.Value), ct);
     }
 
+    public Task<string> GetNextImplementCodeAsync(long tenantId, CancellationToken ct = default) =>
+        _context.PreviewNextImplementCodeAsync(tenantId, ct);
+
     public async Task<Dictionary<long, string>> GetMasterNamesAsync(long tenantId, CancellationToken ct = default) =>
         await _context.ImplementationMasters
             .AsNoTracking()

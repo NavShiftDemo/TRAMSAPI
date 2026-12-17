@@ -192,6 +192,13 @@ public class ImplementAssetService : BaseService, IImplementAssetService
             return ServiceResult<ImplementAssetDto>.Ok(MapAsset(entity, masterNames));
         }, $"retrieving implement asset {id}");
 
+    public Task<ServiceResult<string>> GetNextCodeAsync(long tenantId, CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var nextCode = await _repo.GetNextImplementCodeAsync(tenantId, ct);
+            return ServiceResult<string>.Ok(nextCode);
+        }, "retrieving next implement code");
+
     public Task<ServiceResult<ImplementAssetDto>> CreateAsync(
         long tenantId,
         long actorUserId,
