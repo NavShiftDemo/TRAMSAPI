@@ -30,14 +30,12 @@ public class AccessControlRepository : IAccessControlRepository
                 (a.Description != null && a.Description.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderBy(a => a.ActionName)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
-            .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Take(filter.NormalizedPageSize);
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<ActionMaster?> GetActionByIdAsync(long actionId, CancellationToken ct = default) =>
@@ -98,15 +96,33 @@ public class AccessControlRepository : IAccessControlRepository
                 (m.Action != null && m.Action.ActionName.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderBy(m => m.MenuId)
             .ThenBy(m => m.ActionId)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(m => new MenuActionMapping
+            {
+                MenuActionMappingId = m.MenuActionMappingId,
+                MenuId = m.MenuId,
+                ActionId = m.ActionId,
+                IsActive = m.IsActive,
+                CreatedAt = m.CreatedAt,
+                Menu = m.Menu == null ? null! : new MenuMaster
+                {
+                    MenuId = m.Menu.MenuId,
+                    MenuName = m.Menu.MenuName,
+                    MenuKey = m.Menu.MenuKey,
+                    ParentMenuId = m.Menu.ParentMenuId
+                },
+                Action = m.Action == null ? null! : new ActionMaster
+                {
+                    ActionId = m.Action.ActionId,
+                    ActionName = m.Action.ActionName
+                }
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public async Task<IReadOnlyList<MenuActionMapping>> GetActiveMenuActionsAsync(CancellationToken ct = default) =>
@@ -300,14 +316,27 @@ public class AccessControlRepository : IAccessControlRepository
                 (p.Action != null && p.Action.ActionName.ToLower().Contains(s)));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(p => p.CreatedAt)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(ct);
+            .Select(p => new AccessPermissionMapping
+            {
+                AccessPermissionId = p.AccessPermissionId,
+                TenantId = p.TenantId,
+                RoleId = p.RoleId,
+                UserId = p.UserId,
+                MenuId = p.MenuId,
+                ActionId = p.ActionId,
+                IsActive = p.IsActive,
+                CreatedAt = p.CreatedAt,
+                Role = p.Role == null ? null : new Role { RoleId = p.Role.RoleId, RoleName = p.Role.RoleName },
+                User = p.User == null ? null : new User { UserId = p.User.UserId, Name = p.User.Name },
+                Menu = p.Menu == null ? null : new MenuMaster { MenuId = p.Menu.MenuId, MenuName = p.Menu.MenuName, MenuKey = p.Menu.MenuKey },
+                Action = p.Action == null ? null! : new ActionMaster { ActionId = p.Action.ActionId, ActionName = p.Action.ActionName }
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, ct);
     }
 
     public Task<AccessPermissionMapping?> GetPermissionByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
@@ -344,18 +373,18 @@ public class AccessControlRepository : IAccessControlRepository
         long userId,
         CancellationToken ct = default)
     {
-        var roleIds = await _context.UserRoleMappings
-            .AsNoTracking()
-            .Where(urm => urm.TenantId == tenantId && urm.UserId == userId && urm.IsActive && urm.Role != null && urm.Role.IsActive)
-            .Select(urm => urm.RoleId)
-            .Distinct()
-            .ToListAsync(ct);
-
         return await _context.AccessPermissionMappings
             .AsNoTracking()
             .Where(p => p.TenantId == tenantId &&
                         p.IsActive &&
-                        (p.UserId == userId || (p.RoleId.HasValue && roleIds.Contains(p.RoleId.Value))))
+                        (p.UserId == userId ||
+                         (p.RoleId.HasValue && _context.UserRoleMappings.Any(urm =>
+                             urm.TenantId == tenantId &&
+                             urm.UserId == userId &&
+                             urm.RoleId == p.RoleId.Value &&
+                             urm.IsActive &&
+                             urm.Role != null &&
+                             urm.Role.IsActive))))
             .ToListAsync(ct);
     }
 

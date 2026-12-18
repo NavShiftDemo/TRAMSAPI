@@ -40,7 +40,11 @@ public static class TableListSeedData
             new TableList { TableListId = 29, TableName = "tb_trams_salary_config", CreatedAt = seedDate },
             new TableList { TableListId = 30, TableName = "tb_trams_table_list", CreatedAt = seedDate },
             new TableList { TableListId = 31, TableName = "tb_trams_data_audit", CreatedAt = seedDate },
-            new TableList { TableListId = 32, TableName = "tb_trams_error_log", CreatedAt = seedDate }
+            new TableList { TableListId = 32, TableName = "tb_trams_error_log", CreatedAt = seedDate },
+            new TableList { TableListId = 33, TableName = "tb_trams_rate_card_item", CreatedAt = seedDate },
+            new TableList { TableListId = 34, TableName = "tb_trams_job_vehicle_log", CreatedAt = seedDate },
+            new TableList { TableListId = 35, TableName = "tb_trams_job_billing_item", CreatedAt = seedDate },
+            new TableList { TableListId = 36, TableName = "tb_trams_job_crew_assignment", CreatedAt = seedDate }
         );
     }
 }

@@ -35,5 +35,5 @@ public class Vehicle : ISoftDeletable
     public virtual ICollection<VehicleMaintenanceRecord> MaintenanceRecords { get; set; } = new List<VehicleMaintenanceRecord>();
     public virtual ICollection<Expense> Expenses { get; set; } = new List<Expense>();
     public virtual ICollection<RateCard> RateCards { get; set; } = new List<RateCard>();
-    public virtual ICollection<Job> Jobs { get; set; } = new List<Job>();
+    public virtual ICollection<JobVehicleLog> JobVehicleLogs { get; set; } = new List<JobVehicleLog>();
 }

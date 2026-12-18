@@ -1,9 +1,122 @@
 ================================================================================
-TRAMSAPI - DATABASE TABLE & COLUMN STRUCTURE
+TRAMSAPI v2 - REDESIGNED DATABASE TABLE, COLUMN & ENUM STRUCTURE
 ================================================================================
-Prefix: tb_trams_
-Case Convention: Lowercase Snake Case (table names & column names)
-Enum Handling: Stored as Numbers / Integers (not strings)
+Database Schema  : trams
+Table Prefix     : tb_trams_
+Case Convention  : Lowercase Snake Case (table names & column names)
+Enum Handling    : Stored as Integers (INT / int4)
+Soft Delete      : Columns `is_delete BOOLEAN NOT NULL DEFAULT false` have global
+                   EF Core query filters (`!e.IsDelete`) unless noted otherwise.
+Architecture     : v2 Redesigned — 36 Tables (4 New, 6 Updated, 26 Unchanged) & 14 Enums
+                   Supports Multi-Unit Client Rate Cards, Multi-Vehicle & Multi-Day
+                   Jobs, Multi-Crew Assignments, & Date-Bounded Salary Overrides.
+================================================================================
+
+================================================================================
+SECTION 1: ENUM STRUCTURE (TRAMSAPI.Domain.Enums — 14 Enums)
+================================================================================
+
+1. UnitsType [UPDATED] (used by: tb_trams_rate_card_item.unit_type, tb_trams_job_billing_item.unit_type)
+   * 1  = Hours
+   * 2  = Kilometers
+   * 3  = Days
+   * 4  = Feet
+   * 5  = Bag          (renamed from Back)
+   * 6  = Acre         (New)
+   * 7  = Ton          (New)
+   * 8  = Trip         (New)
+   * 9  = Load         (New)
+   * 10 = Fixed        (New - Lump-sum)
+
+2. CrewRoleType [NEW] (used by: tb_trams_job_crew_assignment.crew_role_type, tb_trams_salary_config.crew_role_type)
+   * 1 = Driver
+   * 2 = Operator      (JCB / Harvester)
+   * 3 = Helper        (Cleaner / Assistant)
+   * 4 = Conductor     (Bus)
+   * 5 = Loader_Unloader (Loading Labor)
+
+3. ChargeType [NEW] (used by: tb_trams_rate_card_item.charge_type, tb_trams_job_billing_item.charge_type)
+   * 1 = Base_Vehicle_Charge
+   * 2 = Extra_Unit_Charge    (e.g., Ton on top of KM)
+   * 3 = Implement_Charge
+   * 4 = Crew_Manpower_Charge
+   * 5 = Waiting_Charge
+   * 6 = Bata_Toll_Other
+
+4. SalaryBasisType [NEW] (used by: tb_trams_salary_config.salary_basis)
+   * 1  = Monthly_Fixed
+   * 2  = Daily_Wage
+   * 3  = Per_Hour
+   * 4  = Per_Km
+   * 5  = Per_Trip
+   * 6  = Per_Ton
+   * 7  = Per_Bag
+   * 8  = Per_Acre
+   * 9  = Percentage_Of_Job_Amount
+   * 10 = Fixed_Per_Job
+
+5. JobStatusType [NEW] (used by: tb_trams_job.job_status)
+   * 1 = Scheduled
+   * 2 = In_Progress
+   * 3 = Completed
+   * 4 = Cancelled
+
+6. SettlementType (used by: tb_trams_job_payment.settlement_status)
+   * 1 = Fully_Paid
+   * 2 = Partially_Paid
+
+7. TransactionType (used by: tb_trams_amount_tally.transaction_type)
+   * 1 = Salary
+   * 2 = Bonus
+   * 3 = Investment
+   * 4 = Withdrawal
+   * 5 = Fine
+   * 6 = Other
+
+8. OwnerShipType (used by: tb_trams_vehicle.ownership_type, tb_trams_implement_asset.ownership_type)
+   * 1 = Own
+   * 2 = Rental
+   * 3 = Lease
+
+9. Status (used by: tb_trams_vehicle.vehicle_status, tb_trams_implement_asset.status)
+   * 1 = Active
+   * 2 = Inactive
+   * 3 = Maintenance
+   * 4 = Available
+   * 5 = Assigned
+
+10. VehicleMasterStatus (used by: tb_trams_vehicle_category.status, tb_trams_vehicle_type.status,
+                         tb_trams_vehicle_brand.status, tb_trams_fuel_type.status)
+   * 0 = Inactive
+   * 1 = Active
+   * 2 = Deleted
+
+11. AuditActionType (used by: tb_trams_data_audit.action)
+   * 1 = INSERT (Alias: Insert)
+   * 2 = UPDATE (Alias: Update)
+   * 3 = DELETE (Alias: Delete)
+
+12. EventType (used by: tb_trams_user_login_history.event_type)
+   * 1 = LOGIN
+   * 2 = LOGOUT
+   * 3 = FAILED_LOGIN
+
+13. HttpMethodType (used by: tb_trams_error_log.http_method)
+   * 1 = GET
+   * 2 = POST
+   * 3 = PUT
+   * 4 = DELETE
+   * 5 = PATCH
+   * 6 = HEAD
+   * 7 = OPTIONS
+
+14. Purpose (used by: tb_trams_user_otp_verification.purpose)
+   * 1 = RESET_PASSWORD
+   * 2 = VERIFY_EMAIL
+   * 3 = VERIFY_PHONE
+
+================================================================================
+SECTION 2: DATABASE TABLES & COLUMNS (Schema: trams — 36 Tables)
 ================================================================================
 
 --------------------------------------------------------------------------------
@@ -11,7 +124,7 @@ Enum Handling: Stored as Numbers / Integers (not strings)
 --------------------------------------------------------------------------------
 Description: Stores registered company / business tenants.
 Columns:
-  * tenant_id            : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * tenant_id            : BIGINT, PRIMARY KEY, IDENTITY
   * business_name        : VARCHAR(150), NOT NULL
   * tenant_code          : VARCHAR(50), NOT NULL, UNIQUE
   * company_email        : VARCHAR(150), NULL
@@ -21,13 +134,17 @@ Columns:
   * created_by           : BIGINT, NULL
   * updated_at           : TIMESTAMP WITH TIME ZONE, NULL
   * updated_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_tenant_master (tenant_id)
+  * IX_tb_trams_tenant_master_tenant_code UNIQUE (tenant_code) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
 2. tb_trams_user (User)
 --------------------------------------------------------------------------------
-Description: Stores user accounts, contact details, credentials and system flag.
+Description: Stores user accounts (admins, drivers, operators, helpers, conductors, loaders).
 Columns:
-  * user_id              : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * user_id              : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL, FK -> tb_trams_tenant_master(tenant_id)
   * name                 : VARCHAR(150), NOT NULL
   * email                : VARCHAR(150), NULL
@@ -43,188 +160,255 @@ Columns:
   * created_by           : BIGINT, NULL
   * updated_at           : TIMESTAMP WITH TIME ZONE, NULL
   * updated_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_user (user_id)
+  * IX_tb_trams_user_tenant_id (tenant_id)
+  * ix_tb_trams_user_lower_email_active (LOWER(email)) WHERE is_delete = false
+  * ix_tb_trams_user_tenant_created (tenant_id, created_at DESC) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
 3. tb_trams_role (Role)
 --------------------------------------------------------------------------------
-Description: Stores role definitions for role-based access control.
+Description: Role definitions for RBAC (tenant_id = 0 for global seeded roles).
 Columns:
-  * role_id              : BIGINT, PRIMARY KEY, AUTO INCREMENT
-  * tenant_id            : BIGINT, NOT NULL, FK -> tb_trams_tenant_master(tenant_id)
-  * role_name            : VARCHAR(100), NOT NULL
+  * role_id              : BIGINT, PRIMARY KEY, IDENTITY
+  * tenant_id            : BIGINT, NOT NULL
+  * role_name            : VARCHAR(50), NOT NULL
   * description          : VARCHAR(255), NULL
+  * is_system_role       : BOOLEAN, NOT NULL, DEFAULT false
   * is_active            : BOOLEAN, NOT NULL, DEFAULT true
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_role (role_id)
+  * IX_tb_trams_role_tenant_id_role_name UNIQUE (tenant_id, role_name) WHERE is_delete = false
+  * ix_tb_trams_role_tenant_sys_active (tenant_id, is_system_role, is_active) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
 4. tb_trams_user_role_mapping (UserRoleMapping)
 --------------------------------------------------------------------------------
 Description: Connects users to assigned roles within their tenant.
 Columns:
-  * user_role_id         : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * user_role_id         : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL, FK -> tb_trams_tenant_master(tenant_id)
   * user_id              : BIGINT, NOT NULL, FK -> tb_trams_user(user_id)
   * role_id              : BIGINT, NOT NULL, FK -> tb_trams_role(role_id)
   * is_active            : BOOLEAN, NOT NULL, DEFAULT true
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_user_role_mapping (user_role_id)
+  * IX_tb_trams_user_role_mapping_tenant_id (tenant_id)
+  * IX_tb_trams_user_role_mapping_user_id (user_id)
+  * IX_tb_trams_user_role_mapping_role_id (role_id)
+  * ix_tb_trams_user_role_mapping_tenant_user_active (tenant_id, user_id, is_active) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
 5. tb_trams_driver_operator_detail (DriverOperatorDetail)
 --------------------------------------------------------------------------------
-Description: Additional details for driver or operator users.
+Description: License and specialization profile for driver/operator users (1:1 with user).
 Columns:
-  * driver_id            : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * driver_operator_id   : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL, FK -> tb_trams_tenant_master(tenant_id)
   * user_id              : BIGINT, NOT NULL, UNIQUE, FK -> tb_trams_user(user_id)
-  * license_number       : VARCHAR(50), NOT NULL
-  * license_expiry_date  : DATE, NOT NULL
-  * license_image        : BYTEA, NULL
-  * badge_number         : VARCHAR(50), NULL
-  * experience_years     : INTEGER, NOT NULL, DEFAULT 0
+  * license_no           : VARCHAR(50), NULL
+  * license_expiry_date  : DATE, NULL
+  * experience_years     : INTEGER, NULL
+  * specialization       : VARCHAR(100), NULL
   * is_active            : BOOLEAN, NOT NULL, DEFAULT true
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_driver_operator_detail (driver_operator_id)
+  * IX_tb_trams_driver_operator_detail_user_id UNIQUE (user_id)
+  * IX_tb_trams_driver_operator_detail_tenant_id_user_id UNIQUE (tenant_id, user_id) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
 6. tb_trams_menu_master (MenuMaster)
 --------------------------------------------------------------------------------
-Description: Application navigation menu hierarchy definitions.
+Description: Navigation menu and self-referencing sub-menu hierarchy.
 Columns:
-  * menu_id              : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * menu_id              : BIGINT, PRIMARY KEY, IDENTITY
   * menu_name            : VARCHAR(100), NOT NULL
-  * icon                 : VARCHAR(100), NULL
-  * route_url            : VARCHAR(255), NULL
+  * menu_key             : VARCHAR(100), NOT NULL
   * parent_menu_id       : BIGINT, NULL, FK -> tb_trams_menu_master(menu_id)
+  * is_system_menu       : BOOLEAN, NOT NULL, DEFAULT false
   * display_order        : INTEGER, NOT NULL, DEFAULT 0
   * is_active            : BOOLEAN, NOT NULL, DEFAULT true
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_menu_master (menu_id)
+  * IX_tb_trams_menu_master_menu_key UNIQUE (menu_key) WHERE is_delete = false
+  * IX_tb_trams_menu_master_parent_menu_id (parent_menu_id)
 
 --------------------------------------------------------------------------------
 7. tb_trams_action_master (ActionMaster)
 --------------------------------------------------------------------------------
-Description: System permission actions (e.g., View, Create, Edit, Delete).
+Description: System permission actions (View, Create, Edit, Delete).
 Columns:
-  * action_id            : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * action_id            : BIGINT, PRIMARY KEY, IDENTITY
   * action_name          : VARCHAR(100), NOT NULL
-  * action_code          : VARCHAR(50), NOT NULL
+  * description          : VARCHAR(255), NULL
   * is_active            : BOOLEAN, NOT NULL, DEFAULT true
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_action_master (action_id)
 
 --------------------------------------------------------------------------------
-8. tb_trams_access_permission_mapping (AccessPermissionMapping)
+8. tb_trams_menu_action_mapping (MenuActionMapping)
 --------------------------------------------------------------------------------
-Description: Grants role/user permissions to specific menu actions.
+Description: Connects available permission actions to specific menus.
 Columns:
-  * permission_id        : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * menu_action_mapping_id: BIGINT, PRIMARY KEY, IDENTITY
+  * menu_id              : BIGINT, NOT NULL, FK -> tb_trams_menu_master(menu_id)
+  * action_id            : BIGINT, NOT NULL, FK -> tb_trams_action_master(action_id)
+  * is_active            : BOOLEAN, NOT NULL, DEFAULT true
+  * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
+  * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_menu_action_mapping (menu_action_mapping_id)
+  * IX_tb_trams_menu_action_mapping_menu_id (menu_id)
+  * IX_tb_trams_menu_action_mapping_action_id (action_id)
+
+--------------------------------------------------------------------------------
+9. tb_trams_access_permission_mapping (AccessPermissionMapping)
+--------------------------------------------------------------------------------
+Description: Grants role or user permissions to menu actions within a tenant.
+Columns:
+  * access_permission_id : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL, FK -> tb_trams_tenant_master(tenant_id)
   * role_id              : BIGINT, NULL, FK -> tb_trams_role(role_id)
   * user_id              : BIGINT, NULL, FK -> tb_trams_user(user_id)
-  * menu_id              : BIGINT, NOT NULL, FK -> tb_trams_menu_master(menu_id)
-  * action_id            : BIGINT, NOT NULL, FK -> tb_trams_action_master(action_id)
-  * is_allowed           : BOOLEAN, NOT NULL, DEFAULT true
-  * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
-  * created_by           : BIGINT, NULL
-
---------------------------------------------------------------------------------
-9. tb_trams_user_login_history (UserLoginHistory)
---------------------------------------------------------------------------------
-Description: User login activity audit log.
-Columns:
-  * login_history_id     : BIGINT, PRIMARY KEY, AUTO INCREMENT
-  * tenant_id            : BIGINT, NULL, FK -> tb_trams_tenant_master(tenant_id)
-  * user_id              : BIGINT, NULL, FK -> tb_trams_user(user_id)
-  * event_type           : INTEGER, NOT NULL (Enum EventType: 1=LOGIN, 2=LOGOUT, 3=FAILED_LOGIN, 4=REFRESH_TOKEN)
-  * event_time           : TIMESTAMP WITH TIME ZONE, NOT NULL
-  * ip_address           : VARCHAR(50), NULL
-  * device_info          : VARCHAR(255), NULL
-
---------------------------------------------------------------------------------
-10. tb_trams_user_otp_verification (UserOtpVerification)
---------------------------------------------------------------------------------
-Description: OTP authentication and verification tracking.
-Columns:
-  * otp_id               : BIGINT, PRIMARY KEY, AUTO INCREMENT
-  * user_id              : BIGINT, NOT NULL, FK -> tb_trams_user(user_id)
-  * otp_hash             : VARCHAR(255), NOT NULL
-  * purpose              : INTEGER, NOT NULL (Enum Purpose: 1=RESET_PASSWORD, 2=LOGIN)
-  * is_verified          : BOOLEAN, NOT NULL, DEFAULT false
-  * attempt_count        : INTEGER, NOT NULL, DEFAULT 0
-  * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
-
---------------------------------------------------------------------------------
-11. tb_trams_menu_action_mapping (MenuActionMapping)
---------------------------------------------------------------------------------
-Description: Connects available actions to specific menus.
-Columns:
-  * menu_action_mapping_id: BIGINT, PRIMARY KEY, AUTO INCREMENT
-  * menu_id              : BIGINT, NOT NULL, FK -> tb_trams_menu_master(menu_id)
+  * menu_id              : BIGINT, NULL, FK -> tb_trams_menu_master(menu_id)
   * action_id            : BIGINT, NOT NULL, FK -> tb_trams_action_master(action_id)
   * is_active            : BOOLEAN, NOT NULL, DEFAULT true
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_access_permission_mapping (access_permission_id)
+  * IX_tb_trams_access_permission_mapping_tenant_id (tenant_id)
+  * IX_tb_trams_access_permission_mapping_role_id (role_id)
+  * IX_tb_trams_access_permission_mapping_user_id (user_id)
+  * IX_tb_trams_access_permission_mapping_menu_id (menu_id)
+  * IX_tb_trams_access_permission_mapping_action_id (action_id)
+  * ix_tb_trams_access_perm_tenant_role_active (tenant_id, role_id, is_active) WHERE is_delete = false
+  * ix_tb_trams_access_perm_tenant_user_active (tenant_id, user_id, is_active) WHERE is_delete = false
+
+--------------------------------------------------------------------------------
+10. tb_trams_user_login_history (UserLoginHistory)
+--------------------------------------------------------------------------------
+Description: User authentication activity log (no soft delete).
+Columns:
+  * login_history_id     : BIGINT, PRIMARY KEY, IDENTITY
+  * tenant_id            : BIGINT, NULL, FK -> tb_trams_tenant_master(tenant_id)
+  * user_id              : BIGINT, NULL, FK -> tb_trams_user(user_id)
+  * event_type           : INTEGER, NOT NULL (Enum EventType: 1=LOGIN, 2=LOGOUT, 3=FAILED_LOGIN)
+  * event_time           : TIMESTAMP WITH TIME ZONE, NOT NULL
+  * ip_address           : VARCHAR(50), NULL
+  * device_info          : VARCHAR(255), NULL
+Indexes / Constraints:
+  * PK_tb_trams_user_login_history (login_history_id)
+  * IX_tb_trams_user_login_history_tenant_id (tenant_id)
+  * IX_tb_trams_user_login_history_user_id (user_id)
+  * ix_tb_trams_user_login_history_tenant_event (tenant_id, event_time DESC)
+
+--------------------------------------------------------------------------------
+11. tb_trams_user_otp_verification (UserOtpVerification)
+--------------------------------------------------------------------------------
+Description: OTP authentication and verification tracking (no soft delete).
+Columns:
+  * otp_id               : BIGINT, PRIMARY KEY, IDENTITY
+  * user_id              : BIGINT, NOT NULL, FK -> tb_trams_user(user_id)
+  * otp_hash             : VARCHAR(255), NOT NULL
+  * purpose              : INTEGER, NOT NULL (Enum Purpose: 1=RESET_PASSWORD, 2=VERIFY_EMAIL, 3=VERIFY_PHONE)
+  * is_verified          : BOOLEAN, NOT NULL, DEFAULT false
+  * attempt_count        : INTEGER, NOT NULL, DEFAULT 0
+  * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
+Indexes / Constraints:
+  * PK_tb_trams_user_otp_verification (otp_id)
+  * IX_tb_trams_user_otp_verification_user_id (user_id)
 
 --------------------------------------------------------------------------------
 12. tb_trams_vehicle_category (VehicleCategory)
 --------------------------------------------------------------------------------
-Description: Top-level vehicle category classifications (e.g. Tractor, Harvester).
+Description: Top-level vehicle categories (Tractor, Lorry, JCB, Bus, Car).
 Columns:
-  * vehicle_category_id  : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * vehicle_category_id  : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * category_name        : VARCHAR(100), NOT NULL
   * description          : VARCHAR(255), NULL
-  * is_active            : BOOLEAN, NOT NULL, DEFAULT true
+  * status               : INTEGER, NOT NULL, DEFAULT 1 (Enum VehicleMasterStatus: 0=Inactive, 1=Active, 2=Deleted)
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_vehicle_category (vehicle_category_id)
 
 --------------------------------------------------------------------------------
 13. tb_trams_vehicle_type (VehicleType)
 --------------------------------------------------------------------------------
-Description: Specific types of vehicles belonging to a category.
+Description: Specific vehicle types (6-Wheel Lorry, 4WD Tractor, JCB 3DX) used by rate cards & salary rules.
 Columns:
-  * vehicle_type_id      : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * vehicle_type_id      : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * vehicle_category_id  : BIGINT, NOT NULL, FK -> tb_trams_vehicle_category(vehicle_category_id)
   * type_name            : VARCHAR(100), NOT NULL
   * description          : VARCHAR(255), NULL
-  * is_active            : BOOLEAN, NOT NULL, DEFAULT true
+  * status               : INTEGER, NOT NULL, DEFAULT 1 (Enum VehicleMasterStatus: 0=Inactive, 1=Active, 2=Deleted)
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_vehicle_type (vehicle_type_id)
+  * IX_tb_trams_vehicle_type_vehicle_category_id (vehicle_category_id)
 
 --------------------------------------------------------------------------------
 14. tb_trams_vehicle_brand (VehicleBrand)
 --------------------------------------------------------------------------------
 Description: Vehicle manufacturers and brands.
 Columns:
-  * vehicle_brand_id     : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * vehicle_brand_id     : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * brand_name           : VARCHAR(100), NOT NULL
   * description          : VARCHAR(255), NULL
-  * is_active            : BOOLEAN, NOT NULL, DEFAULT true
+  * status               : INTEGER, NOT NULL, DEFAULT 1 (Enum VehicleMasterStatus: 0=Inactive, 1=Active, 2=Deleted)
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_vehicle_brand (vehicle_brand_id)
 
 --------------------------------------------------------------------------------
 15. tb_trams_fuel_type (FuelType)
 --------------------------------------------------------------------------------
-Description: Fuel type classifications (e.g. Diesel, Petrol, Electric).
+Description: Fuel type classifications (Diesel, Petrol, Electric).
 Columns:
-  * fuel_type_id         : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * fuel_type_id         : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * fuel_name            : VARCHAR(50), NOT NULL
-  * is_active            : BOOLEAN, NOT NULL, DEFAULT true
+  * status               : INTEGER, NOT NULL, DEFAULT 1 (Enum VehicleMasterStatus: 0=Inactive, 1=Active, 2=Deleted)
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_fuel_type (fuel_type_id)
 
 --------------------------------------------------------------------------------
 16. tb_trams_vehicle (Vehicle)
 --------------------------------------------------------------------------------
-Description: Vehicle master catalog.
+Description: Core vehicle master catalog linked to type, brand, and fuel.
 Columns:
-  * vehicle_id           : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * vehicle_id           : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * vehicle_type_id      : BIGINT, NOT NULL, FK -> tb_trams_vehicle_type(vehicle_type_id)
   * vehicle_brand_id     : BIGINT, NOT NULL, FK -> tb_trams_vehicle_brand(vehicle_brand_id)
@@ -237,67 +421,86 @@ Columns:
   * current_kilometers   : NUMERIC(18,2), NULL
   * top_speed            : NUMERIC(18,2), NULL
   * is_implement         : BOOLEAN, NOT NULL, DEFAULT false
-  * ownership_type       : INTEGER, NOT NULL (Enum OwnerShipType: 1=OWNED, 2=RENTED, 3=LEASED)
-  * vehicle_status       : INTEGER, NOT NULL (Enum Status: 1=AVAILABLE, 2=ASSIGNED, 3=MAINTENANCE, 4=INACTIVE)
+  * ownership_type       : INTEGER, NOT NULL (Enum OwnerShipType: 1=Own, 2=Rental, 3=Lease)
+  * vehicle_status       : INTEGER, NOT NULL (Enum Status: 1=Active, 2=Inactive, 3=Maintenance, 4=Available, 5=Assigned)
   * image_url            : VARCHAR(500), NULL
   * description          : VARCHAR(500), NULL
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
   * updated_at           : TIMESTAMP WITH TIME ZONE, NULL
   * updated_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_vehicle (vehicle_id)
+  * IX_tb_trams_vehicle_vehicle_type_id (vehicle_type_id)
+  * IX_tb_trams_vehicle_vehicle_brand_id (vehicle_brand_id)
+  * IX_tb_trams_vehicle_fuel_type_id (fuel_type_id)
+  * ix_tb_trams_vehicle_tenant_created (tenant_id, created_at DESC) WHERE is_delete = false
+  * ix_tb_trams_vehicle_tenant_status (tenant_id, vehicle_status) WHERE is_delete = false
+  * ix_tb_trams_vehicle_tenant_number (tenant_id, vehicle_number) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
 17. tb_trams_implementation_master (ImplementationMaster)
 --------------------------------------------------------------------------------
-Description: Agricultural implement equipment categories/masters.
+Description: Agricultural implement master types (Rotavator, Plough, Trailer).
 Columns:
-  * implementation_master_id : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * implementation_master_id : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
-  * vehicle_category_id  : BIGINT, NULL
+  * vehicle_type_id      : BIGINT, NULL
   * implementation_name  : VARCHAR(150), NOT NULL
   * description          : VARCHAR(255), NULL
   * is_active            : BOOLEAN, NOT NULL, DEFAULT true
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_implementation_master (implementation_master_id)
 
 --------------------------------------------------------------------------------
 18. tb_trams_implement_asset (ImplementAsset)
 --------------------------------------------------------------------------------
 Description: Physical implement assets and attachments.
 Columns:
-  * implement_asset_id   : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * implement_asset_id   : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * implement_master_id  : BIGINT, NULL
   * implement_code       : VARCHAR(50), NOT NULL
   * name                 : VARCHAR(150), NULL
-  * ownership_type       : INTEGER, NOT NULL (Enum OwnerShipType: 1=OWNED, 2=RENTED, 3=LEASED)
-  * status               : INTEGER, NOT NULL (Enum Status: 1=AVAILABLE, 2=ASSIGNED, 3=MAINTENANCE, 4=INACTIVE)
+  * ownership_type       : INTEGER, NOT NULL (Enum OwnerShipType: 1=Own, 2=Rental, 3=Lease)
+  * status               : INTEGER, NOT NULL (Enum Status: 1=Active, 2=Inactive, 3=Maintenance, 4=Available, 5=Assigned)
   * image_url            : VARCHAR(500), NULL
   * description          : VARCHAR(500), NULL
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_implement_asset (implement_asset_id)
+  * ix_tb_trams_implement_asset_tenant_created (tenant_id, created_at DESC) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
 19. tb_trams_maintenance_type (MaintenanceType)
 --------------------------------------------------------------------------------
-Description: Maintenance classifications (e.g. Regular Service, Oil Change).
+Description: Maintenance classifications (Regular Service, Oil Change).
 Columns:
-  * maintenance_type_id  : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * maintenance_type_id  : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * maintenance_name     : VARCHAR(100), NOT NULL
   * description          : VARCHAR(255), NULL
   * is_active            : BOOLEAN, NOT NULL, DEFAULT true
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_maintenance_type (maintenance_type_id)
 
 --------------------------------------------------------------------------------
 20. tb_trams_vehicle_maintenance_record (VehicleMaintenanceRecord)
 --------------------------------------------------------------------------------
 Description: Maintenance and service logs for vehicles.
 Columns:
-  * vehicle_maintenance_record_id: BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * vehicle_maintenance_record_id: BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
-  * vehicle_id           : BIGINT, NOT NULL, FK -> tb_trams_vehicle(vehicle_id)
+  * vehicle_id           : BIGINT, NOT NULL, DEFAULT 0, FK -> tb_trams_vehicle(vehicle_id)
   * maintenance_type_id  : BIGINT, NOT NULL, FK -> tb_trams_maintenance_type(maintenance_type_id)
   * service_date         : DATE, NOT NULL
   * service_reading      : NUMERIC(18,2), NULL
@@ -307,26 +510,35 @@ Columns:
   * next_service_reading : NUMERIC(18,2), NULL
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_vehicle_maintenance_record (vehicle_maintenance_record_id)
+  * IX_tb_trams_vehicle_maintenance_record_vehicle_id (vehicle_id)
+  * IX_tb_trams_vehicle_maintenance_record_maintenance_type_id (maintenance_type_id)
+  * ix_tb_trams_maint_rec_tenant_service_date (tenant_id, service_date DESC) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
 21. tb_trams_expense_category (ExpenseCategory)
 --------------------------------------------------------------------------------
-Description: Expense categories (e.g. Fuel, Maintenance, Spare Parts).
+Description: Expense categories (Fuel, Maintenance, Spare Parts).
 Columns:
-  * expense_category_id  : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * expense_category_id  : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * category_name        : VARCHAR(100), NOT NULL
   * description          : VARCHAR(255), NULL
   * is_active            : BOOLEAN, NOT NULL, DEFAULT true
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_expense_category (expense_category_id)
 
 --------------------------------------------------------------------------------
 22. tb_trams_expense (Expense)
 --------------------------------------------------------------------------------
-Description: Financial expense entries.
+Description: Financial expense entries optionally linked to vehicles or maintenance records.
 Columns:
-  * expense_id           : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * expense_id           : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * expense_category_id  : BIGINT, NOT NULL, FK -> tb_trams_expense_category(expense_category_id)
   * is_for_vehicle       : BOOLEAN, NOT NULL, DEFAULT true
@@ -341,87 +553,213 @@ Columns:
   * description          : VARCHAR(500), NULL
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NOT NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_expense (expense_id)
+  * IX_tb_trams_expense_expense_category_id (expense_category_id)
+  * IX_tb_trams_expense_vehicle_id (vehicle_id)
+  * IX_tb_trams_expense_vehicle_maintenance_record_id (vehicle_maintenance_record_id)
+  * ix_tb_trams_expense_tenant_date (tenant_id, expense_date DESC) WHERE is_delete = false
+  * ix_tb_trams_expense_tenant_vehicle (tenant_id, vehicle_id) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
-23. tb_trams_rate_card (RateCard)
+23. tb_trams_rate_card (RateCard) [UPDATED IN v2]
 --------------------------------------------------------------------------------
-Description: Pricing rate cards for vehicle and implement services.
+Description: Rate card header supporting Vehicle Type templates, specific Vehicle overrides, Implements, and Customer contracts.
+v2 Change  : Removed single `amount`, `calculation_type_1`, `calculation_type_2`, `waiting_time_charge`; moved unit pricing to `tb_trams_rate_card_item`.
 Columns:
-  * rate_card_id         : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * rate_card_id         : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
-  * vehicle_id           : BIGINT, NOT NULL, FK -> tb_trams_vehicle(vehicle_id)
+  * rate_card_name       : VARCHAR(150), NOT NULL                   [NEW]
+  * vehicle_type_id      : BIGINT, NULL, FK -> tb_trams_vehicle_type(vehicle_type_id) [NEW]
+  * vehicle_id           : BIGINT, NULL, FK -> tb_trams_vehicle(vehicle_id)
   * implement_asset_id   : BIGINT, NULL, FK -> tb_trams_implement_asset(implement_asset_id)
-  * calculation_type_1   : INTEGER, NOT NULL (Enum UnitsType: 1=HOURS, 2=DAYS, 3=MONTHS, 4=KM, 5=ACRES, 6=TONS)
-  * calculation_type_2   : INTEGER, NULL (Enum UnitsType: 1=HOURS, 2=DAYS, 3=MONTHS, 4=KM, 5=ACRES, 6=TONS)
-  * amount               : NUMERIC(18,2), NOT NULL
+  * customer_id          : BIGINT, NULL                               [NEW]
+  * waiting_charge_per_hour: NUMERIC(18,2), NULL                      [NEW]
+  * is_active            : BOOLEAN, NOT NULL, DEFAULT true            [NEW]
   * description          : VARCHAR(500), NULL
-  * waiting_time_charge  : NUMERIC(18,2), NULL
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
   * updated_at           : TIMESTAMP WITH TIME ZONE, NULL
   * updated_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_rate_card (rate_card_id)
+  * IX_tb_trams_rate_card_vehicle_type_id (vehicle_type_id)
+  * IX_tb_trams_rate_card_vehicle_id (vehicle_id)
+  * IX_tb_trams_rate_card_implement_asset_id (implement_asset_id)
+  * ix_tb_trams_rate_card_tenant_vtype_veh (tenant_id, vehicle_type_id, vehicle_id) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
-24. tb_trams_job (Job)
+24. tb_trams_rate_card_item (RateCardItem) [NEW IN v2]
 --------------------------------------------------------------------------------
-Description: Job orders, assignments and dispatches.
+Description: Unlimited multi-unit pricing lines per rate card (e.g., KM + Ton for Lorry, Acre + Bag + Loader for Tractor).
 Columns:
-  * job_id               : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * rate_card_item_id    : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
-  * vehicle_id           : BIGINT, NOT NULL, FK -> tb_trams_vehicle(vehicle_id)
-  * driver_id            : BIGINT, NOT NULL, FK -> tb_trams_user(user_id)
+  * rate_card_id         : BIGINT, NOT NULL, FK -> tb_trams_rate_card(rate_card_id)
+  * charge_type          : INTEGER, NOT NULL (Enum ChargeType: 1=Base_Vehicle_Charge .. 6=Bata_Toll_Other)
+  * unit_type            : INTEGER, NOT NULL (Enum UnitsType: 1=Hours .. 10=Fixed)
+  * unit_rate            : NUMERIC(18,2), NOT NULL
+  * min_units            : NUMERIC(18,2), NULL, DEFAULT 0
+  * is_mandatory         : BOOLEAN, NOT NULL, DEFAULT true
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_rate_card_item (rate_card_item_id)
+  * ix_tb_trams_rate_card_item_card (tenant_id, rate_card_id) WHERE is_delete = false
+
+--------------------------------------------------------------------------------
+25. tb_trams_job (Job) [UPDATED IN v2]
+--------------------------------------------------------------------------------
+Description: Job Order Header with unique `job_key`. Supports multi-day & multi-vehicle jobs via `tb_trams_job_vehicle_log`.
+v2 Change  : Refactored into Order Header; removed single `vehicle_id`, `driver_id`, `implement_asset_id`, `rate_card_id`, `unit_type`, `from`, `to`, `additional_details`.
+Columns:
+  * job_id               : BIGINT, PRIMARY KEY, IDENTITY
+  * tenant_id            : BIGINT, NOT NULL
+  * job_key              : VARCHAR(100), NOT NULL, UNIQUE (per tenant)
   * customer_id          : BIGINT, NOT NULL
-  * from                 : INTEGER, NOT NULL
-  * to                   : INTEGER, NULL
-  * additional_details   : INTEGER, NULL
-  * total_amount         : NUMERIC(18,2), NOT NULL
-  * job_key              : VARCHAR(100), NOT NULL
+  * job_start_date       : DATE, NOT NULL                             [NEW]
+  * job_end_date         : DATE, NULL                                 [NEW]
+  * work_location        : VARCHAR(255), NULL                         [NEW]
+  * job_status           : INTEGER, NOT NULL, DEFAULT 1 (Enum JobStatusType: 1=Scheduled .. 4=Cancelled) [NEW]
+  * subtotal_amount      : NUMERIC(18,2), NOT NULL, DEFAULT 0         [NEW]
+  * additional_amount    : NUMERIC(18,2), NOT NULL, DEFAULT 0         [NEW]
+  * total_amount         : NUMERIC(18,2), NOT NULL, DEFAULT 0
+  * notes                : VARCHAR(500), NULL                         [NEW]
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
   * updated_at           : TIMESTAMP WITH TIME ZONE, NULL
   * updated_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_job (job_id)
+  * UX_tb_trams_job_tenant_job_key UNIQUE (tenant_id, job_key) WHERE is_delete = false
+  * ix_tb_trams_job_tenant_created (tenant_id, created_at DESC) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
-25. tb_trams_additional_job (AdditionalJob)
+26. tb_trams_job_vehicle_log (JobVehicleLog) [NEW IN v2]
 --------------------------------------------------------------------------------
-Description: Waiting time or additional work records for jobs.
+Description: Per-vehicle, per-day work log under a `job_id`. Enables multi-vehicle bookings and multi-day jobs under one `job_key`.
 Columns:
-  * waiting_id           : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * job_vehicle_log_id   : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * job_id               : BIGINT, NOT NULL, FK -> tb_trams_job(job_id)
+  * work_date            : DATE, NOT NULL
+  * vehicle_id           : BIGINT, NOT NULL, FK -> tb_trams_vehicle(vehicle_id)
+  * implement_asset_id   : BIGINT, NULL, FK -> tb_trams_implement_asset(implement_asset_id)
+  * rate_card_id         : BIGINT, NULL, FK -> tb_trams_rate_card(rate_card_id)
+  * start_reading        : NUMERIC(18,2), NULL
+  * end_reading          : NUMERIC(18,2), NULL
+  * start_time           : TIMESTAMP WITH TIME ZONE, NULL
+  * end_time             : TIMESTAMP WITH TIME ZONE, NULL
+  * line_total_amount    : NUMERIC(18,2), NOT NULL, DEFAULT 0
+  * remarks              : VARCHAR(500), NULL
+  * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
+  * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_job_vehicle_log (job_vehicle_log_id)
+  * ix_tb_trams_jvl_tenant_job (tenant_id, job_id) WHERE is_delete = false
+  * ix_tb_trams_jvl_tenant_vehicle_date (tenant_id, vehicle_id, work_date DESC) WHERE is_delete = false
+
+--------------------------------------------------------------------------------
+27. tb_trams_job_billing_item (JobBillingItem) [NEW IN v2]
+--------------------------------------------------------------------------------
+Description: Multiple billable unit rows per vehicle log (e.g., 80 KM + 12 Ton, or 4 Acre + 100 Bag + Loaders).
+Columns:
+  * job_billing_item_id  : BIGINT, PRIMARY KEY, IDENTITY
+  * tenant_id            : BIGINT, NOT NULL
+  * job_vehicle_log_id   : BIGINT, NOT NULL, FK -> tb_trams_job_vehicle_log(job_vehicle_log_id)
+  * charge_type          : INTEGER, NOT NULL (Enum ChargeType: 1=Base_Vehicle_Charge .. 6=Bata_Toll_Other)
+  * unit_type            : INTEGER, NOT NULL (Enum UnitsType: 1=Hours .. 10=Fixed)
+  * quantity             : NUMERIC(18,2), NOT NULL
+  * rate_per_unit        : NUMERIC(18,2), NOT NULL
+  * amount               : NUMERIC(18,2), NOT NULL
+  * description          : VARCHAR(255), NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_job_billing_item (job_billing_item_id)
+  * ix_tb_trams_jbi_tenant_log (tenant_id, job_vehicle_log_id) WHERE is_delete = false
+
+--------------------------------------------------------------------------------
+28. tb_trams_job_crew_assignment (JobCrewAssignment) [NEW IN v2]
+--------------------------------------------------------------------------------
+Description: Assigns multiple crew (Driver, Operator, Helper, Conductor, Loader/Unloader) per vehicle log with matched salary rule link, earned wage & bata allowance.
+Columns:
+  * job_crew_id          : BIGINT, PRIMARY KEY, IDENTITY
+  * tenant_id            : BIGINT, NOT NULL
+  * job_vehicle_log_id   : BIGINT, NOT NULL, FK -> tb_trams_job_vehicle_log(job_vehicle_log_id)
+  * user_id              : BIGINT, NOT NULL, FK -> tb_trams_user(user_id)
+  * crew_role_type       : INTEGER, NOT NULL (Enum CrewRoleType: 1=Driver .. 5=Loader_Unloader)
+  * salary_config_id     : BIGINT, NULL, FK -> tb_trams_salary_config(salary_config_id)
+  * earned_amount        : NUMERIC(18,2), NOT NULL, DEFAULT 0
+  * bata_allowance       : NUMERIC(18,2), NULL, DEFAULT 0
+  * is_settled           : BOOLEAN, NOT NULL, DEFAULT false
+  * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
+  * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_job_crew_assignment (job_crew_id)
+  * ix_tb_trams_job_crew_log (tenant_id, job_vehicle_log_id) WHERE is_delete = false
+  * ix_tb_trams_job_crew_user_settled (tenant_id, user_id, is_settled) WHERE is_delete = false
+
+--------------------------------------------------------------------------------
+29. tb_trams_additional_job (AdditionalJob) [UPDATED IN v2]
+--------------------------------------------------------------------------------
+Description: Waiting time or extra work records linked to both job and specific vehicle work log.
+v2 Change  : Added optional `job_vehicle_log_id` FK.
+Columns:
+  * waiting_id           : BIGINT, PRIMARY KEY, IDENTITY
+  * tenant_id            : BIGINT, NOT NULL
+  * job_id               : BIGINT, NOT NULL, FK -> tb_trams_job(job_id)
+  * job_vehicle_log_id   : BIGINT, NULL, FK -> tb_trams_job_vehicle_log(job_vehicle_log_id) [NEW]
   * waiting_start_time   : TIMESTAMP WITH TIME ZONE, NOT NULL
   * waiting_end_time     : TIMESTAMP WITH TIME ZONE, NOT NULL
   * amount               : NUMERIC(18,2), NOT NULL
   * reason               : VARCHAR(255), NULL
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_additional_job (waiting_id)
+  * IX_tb_trams_additional_job_job_id (job_id)
+  * IX_tb_trams_additional_job_job_vehicle_log_id (job_vehicle_log_id)
+  * ix_tb_trams_additional_job_tenant_job (tenant_id, job_id) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
-26. tb_trams_job_payment (JobPayment)
+30. tb_trams_job_payment (JobPayment) [UPDATED IN v2]
 --------------------------------------------------------------------------------
-Description: Payments received and settlements for jobs.
+Description: Client payments and settlements linked with referential integrity via `job_id` FK.
+v2 Change  : Added `job_id` FK referencing `tb_trams_job(job_id)`.
 Columns:
-  * job_payment_id       : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * job_payment_id       : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
+  * job_id               : BIGINT, NOT NULL, FK -> tb_trams_job(job_id) [NEW]
   * job_key              : VARCHAR(100), NOT NULL
   * collected_amount     : NUMERIC(18,2), NOT NULL
   * discount             : NUMERIC(18,2), NULL
-  * settlement_status    : INTEGER, NULL (Enum SettlementType: 1=PENDING, 2=SETTLED, 3=FAILED, 4=CANCELLED)
+  * settlement_status    : INTEGER, NULL (Enum SettlementType: 1=Fully_Paid, 2=Partially_Paid)
   * payment_type         : VARCHAR(50), NULL
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
   * updated_at           : TIMESTAMP WITH TIME ZONE, NULL
   * updated_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_job_payment (job_payment_id)
+  * ix_tb_trams_job_payment_tenant_job (tenant_id, job_id) WHERE is_delete = false
+  * ix_tb_trams_job_payment_tenant_job_key (tenant_id, job_key) WHERE is_delete = false
+  * ix_tb_trams_job_payment_tenant_status (tenant_id, settlement_status) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
-27. tb_trams_account_number (AccountNumber)
+31. tb_trams_account_number (AccountNumber)
 --------------------------------------------------------------------------------
-Description: Bank account details for users/drivers/operators.
+Description: Bank account details for users, drivers, operators, and helpers.
 Columns:
-  * account_id           : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * account_id           : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * user_id              : BIGINT, NOT NULL, FK -> tb_trams_user(user_id)
-  * account_no           : VARCHAR(50), NOT NULL
+  * account_no           : VARCHAR(256), NOT NULL
   * nonencrypted         : INTEGER, NOT NULL
   * bank_name            : VARCHAR(100), NOT NULL
   * ifsc                 : VARCHAR(20), NOT NULL
@@ -429,49 +767,80 @@ Columns:
   * mobile_number        : VARCHAR(20), NOT NULL
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_account_number (account_id)
+  * IX_tb_trams_account_number_user_id (user_id)
+  * ix_tb_trams_account_number_tenant_user (tenant_id, user_id) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
-28. tb_trams_amount_tally (AmountTally)
+32. tb_trams_amount_tally (AmountTally) [UPDATED IN v2]
 --------------------------------------------------------------------------------
-Description: Cash collection tally and reconciliations.
+Description: Salary payouts, trip wages, bonuses, fines, and cash reconciliations.
+v2 Change  : Added optional `job_crew_id` FK referencing `tb_trams_job_crew_assignment(job_crew_id)`.
 Columns:
-  * amount_tally_id      : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * amount_tally_id      : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
   * user_id              : BIGINT, NOT NULL, FK -> tb_trams_user(user_id)
+  * job_crew_id          : BIGINT, NULL, FK -> tb_trams_job_crew_assignment(job_crew_id) [NEW]
   * amount               : NUMERIC(18,2), NOT NULL
-  * transaction_type     : INTEGER, NOT NULL (Enum TransactionType: 1=CREDIT, 2=DEBIT)
+  * transaction_type     : INTEGER, NOT NULL (Enum TransactionType: 1=Salary .. 6=Other)
   * incentive            : NUMERIC(18,2), NULL
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_amount_tally (amount_tally_id)
+  * IX_tb_trams_amount_tally_user_id (user_id)
+  * IX_tb_trams_amount_tally_job_crew_id (job_crew_id)
+  * ix_tb_trams_amount_tally_tenant_created (tenant_id, created_at DESC) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
-29. tb_trams_salary_config (SalaryConfig)
+33. tb_trams_salary_config (SalaryConfig) [UPDATED IN v2]
 --------------------------------------------------------------------------------
-Description: Salary definitions and computation bases for personnel.
+Description: Rule-based payroll config: Vehicle-based, Role-based, Person-specific, Unit-based, and Date-Bounded Temporary Overrides.
+v2 Change  : Made `user_id` nullable; replaced `salary_type` with `salary_basis`; added `crew_role_type`, `vehicle_type_id`, `vehicle_id`, `implement_asset_id`, `default_bata`, `effective_from`, `effective_to`, `is_temporary_override`, `notes`, `is_active`.
 Columns:
-  * salary_config_id     : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * salary_config_id     : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NOT NULL
-  * user_id              : BIGINT, NOT NULL, FK -> tb_trams_user(user_id)
+  * user_id              : BIGINT, NULL, FK -> tb_trams_user(user_id) (NULL = Fleet/Role default)
+  * crew_role_type       : INTEGER, NOT NULL (Enum CrewRoleType: 1=Driver .. 5=Loader_Unloader) [NEW]
+  * vehicle_type_id      : BIGINT, NULL, FK -> tb_trams_vehicle_type(vehicle_type_id) [NEW]
+  * vehicle_id           : BIGINT, NULL, FK -> tb_trams_vehicle(vehicle_id) [NEW]
+  * implement_asset_id   : BIGINT, NULL, FK -> tb_trams_implement_asset(implement_asset_id) [NEW]
+  * salary_basis         : INTEGER, NOT NULL (Enum SalaryBasisType: 1=Monthly_Fixed .. 10=Fixed_Per_Job) [NEW]
   * salary_amount        : NUMERIC(18,2), NOT NULL
-  * salary_type          : INTEGER, NOT NULL (Enum UnitsType: 1=HOURS, 2=DAYS, 3=MONTHS, 4=KM, 5=ACRES, 6=TONS)
+  * default_bata         : NUMERIC(18,2), NULL, DEFAULT 0            [NEW]
+  * effective_from       : DATE, NOT NULL                             [NEW]
+  * effective_to         : DATE, NULL (NULL = Permanent)              [NEW]
+  * is_temporary_override: BOOLEAN, NOT NULL, DEFAULT false           [NEW]
+  * notes                : VARCHAR(255), NULL                         [NEW]
+  * is_active            : BOOLEAN, NOT NULL, DEFAULT true            [NEW]
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
   * created_by           : BIGINT, NULL
+  * is_delete            : BOOLEAN, NOT NULL, DEFAULT false
+Indexes / Constraints:
+  * PK_tb_trams_salary_config (salary_config_id)
+  * IX_tb_trams_salary_config_user_id (user_id)
+  * ix_tb_trams_salary_config_lookup (tenant_id, user_id, crew_role_type, is_active) WHERE is_delete = false
 
 --------------------------------------------------------------------------------
-30. tb_trams_table_list (TableList)
+34. tb_trams_table_list (TableList)
 --------------------------------------------------------------------------------
-Description: Master registry of all database tables (seeded automatically).
+Description: Master registry of application database tables (no soft delete).
 Columns:
-  * table_list_id        : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * table_list_id        : BIGINT, PRIMARY KEY, IDENTITY
   * table_name           : VARCHAR(150), NOT NULL
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
+Indexes / Constraints:
+  * PK_tb_trams_table_list (table_list_id)
 
 --------------------------------------------------------------------------------
-31. tb_trams_data_audit (DataAudit)
+35. tb_trams_data_audit (DataAudit)
 --------------------------------------------------------------------------------
-Description: Audit log tracking record changes (INSERT, UPDATE, DELETE).
+Description: Audit log tracking INSERT, UPDATE, DELETE changes (no soft delete).
 Columns:
-  * data_audit_id        : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * data_audit_id        : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NULL
   * table_name           : VARCHAR(150), NOT NULL
   * record_id            : VARCHAR(100), NOT NULL
@@ -481,21 +850,36 @@ Columns:
   * changed_columns      : VARCHAR(500), NULL
   * user_id              : BIGINT, NULL
   * timestamp            : TIMESTAMP WITH TIME ZONE, NOT NULL
+Indexes / Constraints:
+  * PK_tb_trams_data_audit (data_audit_id)
+  * ix_tb_trams_data_audit_tenant_timestamp (tenant_id, timestamp DESC)
 
 --------------------------------------------------------------------------------
-32. tb_trams_error_log (ErrorLog)
+36. tb_trams_error_log (ErrorLog)
 --------------------------------------------------------------------------------
-Description: Application exceptions and runtime error logging.
+Description: Application exceptions and runtime error logging (no soft delete).
 Columns:
-  * error_log_id         : BIGINT, PRIMARY KEY, AUTO INCREMENT
+  * error_log_id         : BIGINT, PRIMARY KEY, IDENTITY
   * tenant_id            : BIGINT, NULL
   * user_id              : BIGINT, NULL
   * request_path         : VARCHAR(500), NULL
-  * http_method          : INTEGER, NULL (Enum HttpMethodType: 1=GET, 2=POST, 3=PUT, 4=DELETE, 5=PATCH, 6=OPTIONS, 7=HEAD)
+  * http_method          : INTEGER, NULL (Enum HttpMethodType: 1=GET, 2=POST, 3=PUT, 4=DELETE, 5=PATCH, 6=HEAD, 7=OPTIONS)
   * status_code          : INTEGER, NULL
   * error_message        : TEXT, NULL
   * exception_type       : VARCHAR(255), NULL
   * stack_trace          : TEXT, NULL
   * source               : VARCHAR(255), NULL
   * created_at           : TIMESTAMP WITH TIME ZONE, NOT NULL
+Indexes / Constraints:
+  * PK_tb_trams_error_log (error_log_id)
+  * ix_tb_trams_error_log_created_at (created_at DESC)
+  * ix_tb_trams_error_log_tenant_created_at (tenant_id, created_at DESC)
+
+--------------------------------------------------------------------------------
+System Metadata Table: tb_trams_ef_migrations_history
+--------------------------------------------------------------------------------
+Description: EF Core applied migrations tracking table in schema `trams`.
+Columns:
+  * MigrationId          : VARCHAR(150), PRIMARY KEY
+  * ProductVersion       : VARCHAR(32), NOT NULL
 ================================================================================

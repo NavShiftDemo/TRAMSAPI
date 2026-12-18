@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using TRAMSAPI.Application.Common.Caching;
 using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.MaintenanceTypes;
 using TRAMSAPI.Application.Interfaces;
@@ -11,13 +13,18 @@ namespace TRAMSAPI.Application.Services;
 /// </summary>
 public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
 {
+    private const string CacheScope = "maintenance-types";
+
     private readonly IMaintenanceTypeRepository _repository;
+    private readonly IMemoryCache _memoryCache;
 
     public MaintenanceTypeService(
         IMaintenanceTypeRepository repository,
+        IMemoryCache memoryCache,
         ILogger<MaintenanceTypeService> logger) : base(logger)
     {
         _repository = repository;
+        _memoryCache = memoryCache;
     }
 
     public async Task<ServiceResult<PagedResultDto<MaintenanceTypeDto>>> GetAllAsync(
@@ -29,17 +36,25 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
         try
         {
             var effectiveFilter = filter ?? new PaginationFilterDto();
-            var items = await _repository.GetAllAsync(tenantId, isActive, cancellationToken);
+            var allItems = await VersionedCacheHelper.GetOrCreateTenantLookupAsync(
+                _memoryCache,
+                CacheScope,
+                tenantId,
+                () => _repository.GetAllAsync(tenantId, null, cancellationToken));
+
+            IEnumerable<MaintenanceType> filtered = allItems;
+            if (isActive.HasValue)
+                filtered = filtered.Where(x => x.IsActive == isActive.Value);
 
             if (effectiveFilter.NormalizedSearch is { } search)
             {
-                items = items.Where(x =>
+                filtered = filtered.Where(x =>
                     x.MaintenanceName.ToLowerInvariant().Contains(search) ||
-                    (x.Description != null && x.Description.ToLowerInvariant().Contains(search))).ToList();
+                    (x.Description != null && x.Description.ToLowerInvariant().Contains(search)));
             }
 
             return ServiceResult<PagedResultDto<MaintenanceTypeDto>>.Ok(
-                ToPagedResult(items, effectiveFilter, MapToDto));
+                ToPagedResult(filtered.ToList(), effectiveFilter, MapToDto));
         }
         catch (Exception ex)
         {
@@ -101,6 +116,7 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
             };
 
             var created = await _repository.AddAsync(entity, cancellationToken);
+            VersionedCacheHelper.InvalidateLookup(_memoryCache, targetTenantId, CacheScope);
             return ServiceResult<MaintenanceTypeDto>.Created(MapToDto(created), "Maintenance type created successfully.");
         }
         catch (Exception ex)
@@ -139,6 +155,7 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
             entity.IsActive = request.IsActive;
 
             await _repository.UpdateAsync(entity, cancellationToken);
+            VersionedCacheHelper.InvalidateLookup(_memoryCache, entity.TenantId, CacheScope);
             return ServiceResult<MaintenanceTypeDto>.Ok(MapToDto(entity), "Maintenance type updated successfully.");
         }
         catch (Exception ex)
@@ -164,6 +181,7 @@ public class MaintenanceTypeService : BaseService, IMaintenanceTypeService
             }
 
             await _repository.DeleteAsync(entity, cancellationToken);
+            VersionedCacheHelper.InvalidateLookup(_memoryCache, entity.TenantId, CacheScope);
             return ServiceResult<object?>.Ok(null, "Maintenance type deleted successfully.");
         }
         catch (Exception ex)

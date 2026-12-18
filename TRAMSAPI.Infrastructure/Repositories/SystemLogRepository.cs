@@ -54,15 +54,13 @@ public class SystemLogRepository : ISystemLogRepository
                 (e.ExceptionType != null && e.ExceptionType.ToLower().Contains(search)));
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(e => e.CreatedAt)
             .ThenByDescending(e => e.ErrorLogId)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
-            .Take(filter.NormalizedPageSize)
-            .ToListAsync(cancellationToken);
+            .Take(filter.NormalizedPageSize);
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, cancellationToken);
     }
 
     public async Task<ErrorLog?> GetErrorLogByIdAsync(long id, CancellationToken cancellationToken = default) =>
@@ -117,15 +115,13 @@ public class SystemLogRepository : ISystemLogRepository
                 (a.ChangedColumns != null && a.ChangedColumns.ToLower().Contains(search)));
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(a => a.Timestamp)
             .ThenByDescending(a => a.DataAuditId)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
-            .Take(filter.NormalizedPageSize)
-            .ToListAsync(cancellationToken);
+            .Take(filter.NormalizedPageSize);
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, cancellationToken);
     }
 
     public async Task<DataAudit?> GetDataAuditByIdAsync(long id, CancellationToken cancellationToken = default) =>
@@ -144,7 +140,6 @@ public class SystemLogRepository : ISystemLogRepository
     {
         var query = _context.UserLoginHistories
             .AsNoTracking()
-            .Include(h => h.User)
             .AsQueryable();
 
         if (scopedTenantId.HasValue)
@@ -170,14 +165,23 @@ public class SystemLogRepository : ISystemLogRepository
                 (h.User != null && (h.User.Name.ToLower().Contains(search) || (h.User.Email != null && h.User.Email.ToLower().Contains(search)))));
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
+        var pagedQuery = query
             .OrderByDescending(h => h.EventTime)
             .ThenByDescending(h => h.LoginHistoryId)
             .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
             .Take(filter.NormalizedPageSize)
-            .ToListAsync(cancellationToken);
+            .Select(h => new UserLoginHistory
+            {
+                LoginHistoryId = h.LoginHistoryId,
+                TenantId = h.TenantId,
+                UserId = h.UserId,
+                EventType = h.EventType,
+                EventTime = h.EventTime,
+                IpAddress = h.IpAddress,
+                DeviceInfo = h.DeviceInfo,
+                User = h.User == null ? null : new User { UserId = h.User.UserId, Name = h.User.Name, Email = h.User.Email }
+            });
 
-        return (items, totalCount);
+        return await PagedQueryHelper.ExecutePagedAsync(query, pagedQuery, filter.NormalizedPageNumber, cancellationToken);
     }
 }

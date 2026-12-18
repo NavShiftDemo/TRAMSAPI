@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using TRAMSAPI.Application.Common.Caching;
 using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Implements;
 using TRAMSAPI.Application.Interfaces;
@@ -8,12 +10,17 @@ namespace TRAMSAPI.Application.Services;
 
 public class ImplementationMasterService : BaseService, IImplementationMasterService
 {
-    private readonly IImplementRepository _repo;
+    private const string VehicleTypesScope = "vehicle-types";
+    private const string MastersScope = "impl-masters";
 
-    public ImplementationMasterService(IImplementRepository repo, ILogger<ImplementationMasterService> logger)
+    private readonly IImplementRepository _repo;
+    private readonly IMemoryCache _memoryCache;
+
+    public ImplementationMasterService(IImplementRepository repo, IMemoryCache memoryCache, ILogger<ImplementationMasterService> logger)
         : base(logger)
     {
         _repo = repo;
+        _memoryCache = memoryCache;
     }
 
     public Task<ServiceResult<PagedResultDto<ImplementationMasterDto>>> GetAllAsync(
@@ -25,7 +32,12 @@ public class ImplementationMasterService : BaseService, IImplementationMasterSer
         ExecuteAsync(async () =>
         {
             var (items, total) = await _repo.GetPagedMastersAsync(tenantId, filter, vehicleTypeId, isActive, ct);
-            var typeNames = await _repo.GetVehicleTypeNamesAsync(tenantId, ct);
+            var typeNames = await VersionedCacheHelper.GetOrCreateTenantLookupAsync(
+                _memoryCache,
+                VehicleTypesScope,
+                tenantId,
+                () => _repo.GetVehicleTypeNamesAsync(tenantId, ct),
+                suffix: "names");
 
             var dtos = items.Select(m => MapMaster(m, typeNames)).ToList();
             return ServiceResult<PagedResultDto<ImplementationMasterDto>>.Ok(
@@ -69,7 +81,9 @@ public class ImplementationMasterService : BaseService, IImplementationMasterSer
             };
 
             var created = await _repo.AddMasterAsync(entity, ct);
-            var typeNames = await _repo.GetVehicleTypeNamesAsync(tenantId, ct);
+            VersionedCacheHelper.InvalidateLookup(_memoryCache, tenantId, MastersScope);
+            var typeNames = await VersionedCacheHelper.GetOrCreateTenantLookupAsync(
+                _memoryCache, VehicleTypesScope, tenantId, () => _repo.GetVehicleTypeNamesAsync(tenantId, ct), suffix: "names");
             return ServiceResult<ImplementationMasterDto>.Created(MapMaster(created, typeNames), "Implementation master created successfully.");
         }, "creating implementation master");
 
@@ -101,7 +115,9 @@ public class ImplementationMasterService : BaseService, IImplementationMasterSer
             entity.IsActive = request.IsActive;
 
             await _repo.UpdateMasterAsync(entity, ct);
-            var typeNames = await _repo.GetVehicleTypeNamesAsync(tenantId, ct);
+            VersionedCacheHelper.InvalidateLookup(_memoryCache, entity.TenantId, MastersScope);
+            var typeNames = await VersionedCacheHelper.GetOrCreateTenantLookupAsync(
+                _memoryCache, VehicleTypesScope, tenantId, () => _repo.GetVehicleTypeNamesAsync(tenantId, ct), suffix: "names");
             return ServiceResult<ImplementationMasterDto>.Ok(MapMaster(entity, typeNames), "Implementation master updated successfully.");
         }, $"updating implementation master {id}");
 
@@ -118,6 +134,7 @@ public class ImplementationMasterService : BaseService, IImplementationMasterSer
             entity.IsDelete = true;
             entity.IsActive = false;
             await _repo.UpdateMasterAsync(entity, ct);
+            VersionedCacheHelper.InvalidateLookup(_memoryCache, entity.TenantId, MastersScope);
             return ServiceResult<bool>.Ok(true, "Implementation master deleted successfully.");
         }, $"deleting implementation master {id}");
 
@@ -137,12 +154,16 @@ public class ImplementationMasterService : BaseService, IImplementationMasterSer
 
 public class ImplementAssetService : BaseService, IImplementAssetService
 {
-    private readonly IImplementRepository _repo;
+    private const string MastersScope = "impl-masters";
 
-    public ImplementAssetService(IImplementRepository repo, ILogger<ImplementAssetService> logger)
+    private readonly IImplementRepository _repo;
+    private readonly IMemoryCache _memoryCache;
+
+    public ImplementAssetService(IImplementRepository repo, IMemoryCache memoryCache, ILogger<ImplementAssetService> logger)
         : base(logger)
     {
         _repo = repo;
+        _memoryCache = memoryCache;
     }
 
     public Task<ServiceResult<PagedResultDto<ImplementAssetDto>>> GetAllAsync(
@@ -152,7 +173,8 @@ public class ImplementAssetService : BaseService, IImplementAssetService
         ExecuteAsync(async () =>
         {
             var (items, total) = await _repo.GetPagedAssetsAsync(tenantId, filter, ct);
-            var masterNames = await _repo.GetMasterNamesAsync(tenantId, ct);
+            var masterNames = await VersionedCacheHelper.GetOrCreateTenantLookupAsync(
+                _memoryCache, MastersScope, tenantId, () => _repo.GetMasterNamesAsync(tenantId, ct), suffix: "names");
 
             var dtos = items.Select(a => MapAsset(a, masterNames)).ToList();
             return ServiceResult<PagedResultDto<ImplementAssetDto>>.Ok(
@@ -169,6 +191,13 @@ public class ImplementAssetService : BaseService, IImplementAssetService
             var masterNames = await _repo.GetMasterNamesAsync(tenantId, ct);
             return ServiceResult<ImplementAssetDto>.Ok(MapAsset(entity, masterNames));
         }, $"retrieving implement asset {id}");
+
+    public Task<ServiceResult<string>> GetNextCodeAsync(long tenantId, CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var nextCode = await _repo.GetNextImplementCodeAsync(tenantId, ct);
+            return ServiceResult<string>.Ok(nextCode);
+        }, "retrieving next implement code");
 
     public Task<ServiceResult<ImplementAssetDto>> CreateAsync(
         long tenantId,

@@ -20,7 +20,25 @@ public class SalaryConfigConfiguration : IEntityTypeConfiguration<SalaryConfig>
                .IsRequired();
 
         builder.Property(e => e.UserId)
-               .HasColumnName("user_id")
+               .HasColumnName("user_id");
+
+        builder.Property(e => e.CrewRoleType)
+               .HasColumnName("crew_role_type")
+               .HasConversion<int>()
+               .IsRequired();
+
+        builder.Property(e => e.VehicleTypeId)
+               .HasColumnName("vehicle_type_id");
+
+        builder.Property(e => e.VehicleId)
+               .HasColumnName("vehicle_id");
+
+        builder.Property(e => e.ImplementAssetId)
+               .HasColumnName("implement_asset_id");
+
+        builder.Property(e => e.SalaryBasis)
+               .HasColumnName("salary_basis")
+               .HasConversion<int>()
                .IsRequired();
 
         builder.Property(e => e.SalaryAmount)
@@ -28,9 +46,32 @@ public class SalaryConfigConfiguration : IEntityTypeConfiguration<SalaryConfig>
                .HasColumnType("numeric(18,2)")
                .IsRequired();
 
-        builder.Property(e => e.SalaryType)
-               .HasColumnName("salary_type")
-               .HasConversion<int>()
+        builder.Property(e => e.DefaultBata)
+               .HasColumnName("default_bata")
+               .HasColumnType("numeric(18,2)")
+               .HasDefaultValue(0m);
+
+        builder.Property(e => e.EffectiveFrom)
+               .HasColumnName("effective_from")
+               .HasColumnType("date")
+               .IsRequired();
+
+        builder.Property(e => e.EffectiveTo)
+               .HasColumnName("effective_to")
+               .HasColumnType("date");
+
+        builder.Property(e => e.IsTemporaryOverride)
+               .HasColumnName("is_temporary_override")
+               .HasDefaultValue(false)
+               .IsRequired();
+
+        builder.Property(e => e.Notes)
+               .HasColumnName("notes")
+               .HasMaxLength(255);
+
+        builder.Property(e => e.IsActive)
+               .HasColumnName("is_active")
+               .HasDefaultValue(true)
                .IsRequired();
 
         builder.Property(e => e.CreatedAt)
@@ -43,12 +84,35 @@ public class SalaryConfigConfiguration : IEntityTypeConfiguration<SalaryConfig>
         builder.HasOne(e => e.User)
                .WithMany(u => u.SalaryConfigs)
                .HasForeignKey(e => e.UserId)
+               .IsRequired(false)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.VehicleType)
+               .WithMany()
+               .HasForeignKey(e => e.VehicleTypeId)
+               .IsRequired(false)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.Vehicle)
+               .WithMany()
+               .HasForeignKey(e => e.VehicleId)
+               .IsRequired(false)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.ImplementAsset)
+               .WithMany()
+               .HasForeignKey(e => e.ImplementAssetId)
+               .IsRequired(false)
                .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(e => e.IsDelete)
                .HasColumnName("is_delete")
                .HasDefaultValue(false)
                .IsRequired();
+
+        builder.HasIndex(e => new { e.TenantId, e.UserId, e.CrewRoleType, e.IsActive })
+               .HasDatabaseName("ix_tb_trams_salary_config_lookup")
+               .HasFilter("is_delete = false");
 
         builder.HasQueryFilter(e => !e.IsDelete);
     }

@@ -23,6 +23,9 @@ public class AdditionalJobConfiguration : IEntityTypeConfiguration<AdditionalJob
                .HasColumnName("job_id")
                .IsRequired();
 
+        builder.Property(e => e.JobVehicleLogId)
+               .HasColumnName("job_vehicle_log_id");
+
         builder.Property(e => e.WaitingStartTime)
                .HasColumnName("waiting_start_time")
                .IsRequired();
@@ -52,10 +55,20 @@ public class AdditionalJobConfiguration : IEntityTypeConfiguration<AdditionalJob
                .HasForeignKey(e => e.JobId)
                .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasOne(e => e.JobVehicleLog)
+               .WithMany(l => l.AdditionalJobs)
+               .HasForeignKey(e => e.JobVehicleLogId)
+               .IsRequired(false)
+               .OnDelete(DeleteBehavior.Restrict);
+
         builder.Property(e => e.IsDelete)
                .HasColumnName("is_delete")
                .HasDefaultValue(false)
                .IsRequired();
+
+        builder.HasIndex(e => new { e.TenantId, e.JobId })
+               .HasDatabaseName("ix_tb_trams_additional_job_tenant_job")
+               .HasFilter("is_delete = false");
 
         builder.HasQueryFilter(e => !e.IsDelete);
     }

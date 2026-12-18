@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.Interfaces;
 using TRAMSAPI.Domain.Entities;
 using TRAMSAPI.Domain.Enums;
@@ -32,6 +33,55 @@ public class VehicleRepository : IVehicleRepository
             .OrderBy(v => v.VehicleNumber)
             .AsNoTracking()
             .ToListAsync();
+    }
+
+    public async Task<(IReadOnlyList<Vehicle> Items, int TotalCount)> GetPagedAsync(long tenantId, PaginationFilterDto filter)
+    {
+        var query = _context.Vehicles
+            .AsNoTracking()
+            .Where(v => v.TenantId == tenantId);
+
+        if (filter.NormalizedSearch is { } s)
+        {
+            query = query.Where(v =>
+                v.VehicleNumber.ToLower().Contains(s) ||
+                (v.ModelName != null && v.ModelName.ToLower().Contains(s)) ||
+                (v.Brand != null && v.Brand.BrandName.ToLower().Contains(s)) ||
+                (v.VehicleType != null && v.VehicleType.TypeName.ToLower().Contains(s)));
+        }
+
+        var pageQuery = query
+            .OrderBy(v => v.VehicleNumber)
+            .Skip((filter.NormalizedPageNumber - 1) * filter.NormalizedPageSize)
+            .Take(filter.NormalizedPageSize)
+            .Select(v => new Vehicle
+            {
+                VehicleId = v.VehicleId,
+                TenantId = v.TenantId,
+                VehicleTypeId = v.VehicleTypeId,
+                VehicleBrandId = v.VehicleBrandId,
+                FuelTypeId = v.FuelTypeId,
+                VehicleNumber = v.VehicleNumber,
+                ModelName = v.ModelName,
+                ManufacturingYear = v.ManufacturingYear,
+                PurchaseDate = v.PurchaseDate,
+                PurchasePrice = v.PurchasePrice,
+                CurrentKilometers = v.CurrentKilometers,
+                TopSpeed = v.TopSpeed,
+                IsImplement = v.IsImplement,
+                OwnershipType = v.OwnershipType,
+                VehicleStatus = v.VehicleStatus,
+                ImageUrl = v.ImageUrl,
+                Description = v.Description,
+                CreatedAt = v.CreatedAt,
+                UpdatedAt = v.UpdatedAt,
+                UpdatedBy = v.UpdatedBy,
+                VehicleType = v.VehicleType == null ? null! : new VehicleType { VehicleTypeId = v.VehicleType.VehicleTypeId, TypeName = v.VehicleType.TypeName },
+                Brand = v.Brand == null ? null! : new VehicleBrand { VehicleBrandId = v.Brand.VehicleBrandId, BrandName = v.Brand.BrandName },
+                FuelType = v.FuelType == null ? null! : new FuelType { FuelTypeId = v.FuelType.FuelTypeId, FuelName = v.FuelType.FuelName }
+            });
+
+        return await PagedQueryHelper.ExecutePagedAsync(query, pageQuery, filter.NormalizedPageNumber);
     }
 
     public async Task<Vehicle?> GetByIdAsync(long id, long tenantId)
@@ -104,5 +154,40 @@ public class VehicleRepository : IVehicleRepository
             .AnyAsync(f => f.FuelTypeId == fuelTypeId &&
                            (f.TenantId == tenantId || f.TenantId == 0) &&
                            f.Status == VehicleMasterStatus.Active);
+    }
+
+    public async Task<(bool NumberExists, bool TypeExists, bool BrandExists, bool FuelExists)> ValidateVehicleReferencesAsync(
+        string vehicleNumber,
+        long vehicleTypeId,
+        long vehicleBrandId,
+        long fuelTypeId,
+        long tenantId,
+        long? excludeVehicleId = null)
+    {
+        var normalizedNumber = vehicleNumber.Trim().ToUpperInvariant();
+        var check = await _context.TablesList
+            .AsNoTracking()
+            .Select(_ => new
+            {
+                NumberExists = _context.Vehicles.Any(v =>
+                    v.VehicleNumber.ToUpper() == normalizedNumber &&
+                    v.TenantId == tenantId &&
+                    (!excludeVehicleId.HasValue || v.VehicleId != excludeVehicleId.Value)),
+                TypeExists = _context.VehicleTypes.Any(t =>
+                    t.VehicleTypeId == vehicleTypeId &&
+                    (t.TenantId == tenantId || t.TenantId == 0) &&
+                    t.Status == VehicleMasterStatus.Active),
+                BrandExists = _context.VehicleBrands.Any(b =>
+                    b.VehicleBrandId == vehicleBrandId &&
+                    (b.TenantId == tenantId || b.TenantId == 0) &&
+                    b.Status == VehicleMasterStatus.Active),
+                FuelExists = _context.FuelTypes.Any(f =>
+                    f.FuelTypeId == fuelTypeId &&
+                    (f.TenantId == tenantId || f.TenantId == 0) &&
+                    f.Status == VehicleMasterStatus.Active)
+            })
+            .FirstAsync();
+
+        return (check.NumberExists, check.TypeExists, check.BrandExists, check.FuelExists);
     }
 }

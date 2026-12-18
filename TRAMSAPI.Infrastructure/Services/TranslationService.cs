@@ -80,14 +80,23 @@ public class TranslationService : ITranslationService
             try
             {
                 var translated = await TranslateSingleAsync(SharedHttpClient, source, sourceLanguage, normalizedTarget, cancellationToken);
-                var finalValue = string.IsNullOrWhiteSpace(translated) ? source : translated.Trim();
-                translatedMap[source] = finalValue;
-                _memoryCache.Set($"trams:i18n:{normalizedTarget}:{source}", finalValue, TimeSpan.FromHours(24));
+                if (!string.IsNullOrWhiteSpace(translated))
+                {
+                    var trimmed = translated.Trim();
+                    translatedMap[source] = trimmed;
+                    if (!string.Equals(trimmed, source, StringComparison.Ordinal) || source.All(c => c > 127))
+                    {
+                        _memoryCache.Set($"trams:i18n:{normalizedTarget}:{source}", trimmed, TimeSpan.FromHours(24));
+                    }
+                }
+                else
+                {
+                    translatedMap[source] = source;
+                }
             }
             catch (Exception ex)
             {
                 _logger.LogDebug(ex, "Translation fallback used for target {TargetLang}.", normalizedTarget);
-                translatedMap[source] = source;
             }
             finally
             {
@@ -161,6 +170,13 @@ public class TranslationService : ITranslationService
             return true;
 
         if (targetLang == "en" && text.All(c => c <= 127))
+            return true;
+
+        // Avoid re-translating text already in Tamil or Devanagari script
+        if (targetLang == "ta" && text.Any(c => c >= '\u0B80' && c <= '\u0BFF') && !text.Any(c => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')))
+            return true;
+
+        if (targetLang == "hi" && text.Any(c => c >= '\u0900' && c <= '\u097F') && !text.Any(c => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')))
             return true;
 
         return false;

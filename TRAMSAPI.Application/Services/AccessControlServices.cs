@@ -11,10 +11,12 @@ namespace TRAMSAPI.Application.Services;
 public class ActionService : BaseService, IActionService
 {
     private readonly IAccessControlRepository _repo;
+    private readonly IMemoryCache _memoryCache;
 
-    public ActionService(IAccessControlRepository repo, ILogger<ActionService> logger) : base(logger)
+    public ActionService(IAccessControlRepository repo, IMemoryCache memoryCache, ILogger<ActionService> logger) : base(logger)
     {
         _repo = repo;
+        _memoryCache = memoryCache;
     }
 
     public Task<ServiceResult<PagedResultDto<ActionMasterDto>>> GetAllAsync(PaginationFilterDto filter, CancellationToken ct = default) =>
@@ -51,6 +53,7 @@ public class ActionService : BaseService, IActionService
             };
 
             var created = await _repo.AddActionAsync(entity, ct);
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
             return ServiceResult<ActionMasterDto>.Created(MapAction(created), "Action created successfully.");
         }, "creating action");
 
@@ -70,6 +73,7 @@ public class ActionService : BaseService, IActionService
             entity.IsActive = request.IsActive;
 
             await _repo.UpdateActionAsync(entity, ct);
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
             return ServiceResult<ActionMasterDto>.Ok(MapAction(entity), "Action updated successfully.");
         }, $"updating action {id}");
 
@@ -83,6 +87,7 @@ public class ActionService : BaseService, IActionService
             entity.IsDelete = true;
             entity.IsActive = false;
             await _repo.UpdateActionAsync(entity, ct);
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
             return ServiceResult<bool>.Ok(true, "Action deleted successfully.");
         }, $"deleting action {id}");
 
@@ -99,10 +104,12 @@ public class ActionService : BaseService, IActionService
 public class MenuActionService : BaseService, IMenuActionService
 {
     private readonly IAccessControlRepository _repo;
+    private readonly IMemoryCache _memoryCache;
 
-    public MenuActionService(IAccessControlRepository repo, ILogger<MenuActionService> logger) : base(logger)
+    public MenuActionService(IAccessControlRepository repo, IMemoryCache memoryCache, ILogger<MenuActionService> logger) : base(logger)
     {
         _repo = repo;
+        _memoryCache = memoryCache;
     }
 
     public Task<ServiceResult<PagedResultDto<MenuActionMappingDto>>> GetAllAsync(long? menuId, PaginationFilterDto filter, CancellationToken ct = default) =>
@@ -128,6 +135,7 @@ public class MenuActionService : BaseService, IMenuActionService
             if (added.Count == 0)
                 return ServiceResult<MenuActionMappingDto>.Conflict("Selected action(s) are already mapped to this menu.");
 
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
             var message = added.Count == 1
                 ? "Menu action mapped successfully."
                 : $"{added.Count} actions mapped to menu successfully.";
@@ -146,6 +154,7 @@ public class MenuActionService : BaseService, IMenuActionService
                 return actionError;
 
             var synced = await _repo.SyncMenuActionsAsync(request.MenuId, validIds, request.IsActive, actorUserId, ct);
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
             return ServiceResult<List<MenuActionMappingDto>>.Ok(
                 synced.Select(MapMenuAction).ToList(),
                 "Menu actions synchronized successfully.");
@@ -166,6 +175,7 @@ public class MenuActionService : BaseService, IMenuActionService
                     return actionError;
 
                 var synced = await _repo.SyncMenuActionsAsync(entity.MenuId, validIds, request.IsActive, actorUserId, ct);
+                VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
                 var primary = synced.FirstOrDefault(m => m.MenuActionMappingId == id)
                     ?? synced.FirstOrDefault(m => validIds.Contains(m.ActionId))
                     ?? entity;
@@ -174,6 +184,7 @@ public class MenuActionService : BaseService, IMenuActionService
 
             entity.IsActive = request.IsActive;
             await _repo.UpdateMenuActionAsync(entity, ct);
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
             return ServiceResult<MenuActionMappingDto>.Ok(MapMenuAction(entity), "Menu action mapping updated successfully.");
         }, $"updating menu action mapping {id}");
 
@@ -219,6 +230,7 @@ public class MenuActionService : BaseService, IMenuActionService
 
             entity.IsActive = isActive;
             await _repo.UpdateMenuActionAsync(entity, ct);
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
             return ServiceResult<bool>.Ok(true, "Menu action status updated.");
         }, $"toggling menu action mapping {id}");
 
@@ -232,6 +244,7 @@ public class MenuActionService : BaseService, IMenuActionService
             entity.IsDelete = true;
             entity.IsActive = false;
             await _repo.UpdateMenuActionAsync(entity, ct);
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
             return ServiceResult<bool>.Ok(true, "Menu action mapping deleted.");
         }, $"deleting menu action mapping {id}");
 
@@ -329,7 +342,13 @@ public class AccessPermissionService : BaseService, IAccessPermissionService
         CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
-            var activeMappings = await _repo.GetActiveMenuActionsAsync(ct);
+            var catalogVersion = VersionedCacheHelper.GetMenuCatalogVersion(_memoryCache);
+            var activeCacheKey = CacheKeys.ActiveMenuActions(catalogVersion);
+            if (!_memoryCache.TryGetValue(activeCacheKey, out IReadOnlyList<MenuActionMapping>? activeMappings) || activeMappings == null)
+            {
+                activeMappings = await _repo.GetActiveMenuActionsAsync(ct);
+                _memoryCache.Set(activeCacheKey, activeMappings, TimeSpan.FromMinutes(10));
+            }
             var isFullAccess = await PermissionScopeHelper.IsFullAccessUserAsync(_repo, _currentUser, ct);
 
             var allowSystemMenus = isFullAccess;

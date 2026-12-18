@@ -21,14 +21,18 @@ public class ApplicationDbContext : DbContext
     };
 
     private readonly ICurrentUser? _currentUser;
+    private readonly IBackgroundWriteQueue? _backgroundWriteQueue;
+    private readonly List<DataAudit> _deferredTransactionAudits = new();
     private bool _isSavingAudit;
 
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options,
-        ICurrentUser? currentUser = null)
+        ICurrentUser? currentUser = null,
+        IBackgroundWriteQueue? backgroundWriteQueue = null)
         : base(options)
     {
         _currentUser = currentUser;
+        _backgroundWriteQueue = backgroundWriteQueue;
     }
 
     // Multi-Tenancy & Identity
@@ -59,7 +63,11 @@ public class ApplicationDbContext : DbContext
 
     // Job Management & Financials
     public DbSet<RateCard> RateCards => Set<RateCard>();
+    public DbSet<RateCardItem> RateCardItems => Set<RateCardItem>();
     public DbSet<Job> Jobs => Set<Job>();
+    public DbSet<JobVehicleLog> JobVehicleLogs => Set<JobVehicleLog>();
+    public DbSet<JobBillingItem> JobBillingItems => Set<JobBillingItem>();
+    public DbSet<JobCrewAssignment> JobCrewAssignments => Set<JobCrewAssignment>();
     public DbSet<AdditionalJob> AdditionalJobs => Set<AdditionalJob>();
     public DbSet<JobPayment> JobPayments => Set<JobPayment>();
     public DbSet<AccountNumber> AccountNumbers => Set<AccountNumber>();
@@ -100,11 +108,32 @@ public class ApplicationDbContext : DbContext
 
         ApplySoftDeleteRules();
         var pendingAudits = CapturePendingAuditEntries();
+
+        if (pendingAudits.Count > 0 && pendingAudits.All(a => a.Entry.State != EntityState.Added))
+        {
+            // Updates and soft-deletes already have primary keys, so persist audits in the same round-trip.
+            DataAudits.AddRange(BuildAuditEntities(pendingAudits));
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
         var affectedRows = base.SaveChanges(acceptAllChangesOnSuccess);
 
         if (pendingAudits.Count > 0)
         {
             var auditRows = BuildAuditEntities(pendingAudits);
+            if (_backgroundWriteQueue != null)
+            {
+                if (Database.CurrentTransaction != null)
+                {
+                    _deferredTransactionAudits.AddRange(auditRows);
+                }
+                else
+                {
+                    _backgroundWriteQueue.EnqueueDataAudits(auditRows);
+                }
+                return affectedRows;
+            }
+
             _isSavingAudit = true;
             try
             {
@@ -131,11 +160,32 @@ public class ApplicationDbContext : DbContext
 
         ApplySoftDeleteRules();
         var pendingAudits = CapturePendingAuditEntries();
+
+        if (pendingAudits.Count > 0 && pendingAudits.All(a => a.Entry.State != EntityState.Added))
+        {
+            // Updates and soft-deletes already have primary keys, so persist audits in the same round-trip.
+            await DataAudits.AddRangeAsync(BuildAuditEntities(pendingAudits), cancellationToken);
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
         var affectedRows = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
 
         if (pendingAudits.Count > 0)
         {
             var auditRows = BuildAuditEntities(pendingAudits);
+            if (_backgroundWriteQueue != null)
+            {
+                if (Database.CurrentTransaction != null)
+                {
+                    _deferredTransactionAudits.AddRange(auditRows);
+                }
+                else
+                {
+                    _backgroundWriteQueue.EnqueueDataAudits(auditRows);
+                }
+                return affectedRows;
+            }
+
             _isSavingAudit = true;
             try
             {
@@ -150,6 +200,29 @@ public class ApplicationDbContext : DbContext
 
         return affectedRows;
     }
+
+    internal async Task<int> SaveChangesAsAuditDirectAsync(CancellationToken cancellationToken = default)
+    {
+        _isSavingAudit = true;
+        try
+        {
+            return await base.SaveChangesAsync(true, cancellationToken);
+        }
+        finally
+        {
+            _isSavingAudit = false;
+        }
+    }
+
+    internal void FlushDeferredTransactionAudits()
+    {
+        if (_deferredTransactionAudits.Count == 0) return;
+        var batch = _deferredTransactionAudits.ToArray();
+        _deferredTransactionAudits.Clear();
+        _backgroundWriteQueue?.EnqueueDataAudits(batch);
+    }
+
+    internal void ClearDeferredTransactionAudits() => _deferredTransactionAudits.Clear();
 
     private void ApplySoftDeleteRules()
     {
@@ -348,6 +421,18 @@ public class ApplicationDbContext : DbContext
                 .Where(a => a.TenantId == tenantId && a.ImplementCode.ToUpper().StartsWith("IMP-"))
                 .Select(a => a.ImplementCode),
             ct);
+
+    internal async Task<string> PreviewNextImplementCodeAsync(long tenantId, CancellationToken ct = default)
+    {
+        var existingCodes = await ImplementAssets
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(a => a.TenantId == tenantId && a.ImplementCode.ToUpper().StartsWith("IMP-"))
+            .Select(a => a.ImplementCode)
+            .ToListAsync(ct);
+
+        return FormatNextSequentialCode(existingCodes, "IMP-");
+    }
 
     private async Task<string> GenerateNextCodeAsync(
         int scope,

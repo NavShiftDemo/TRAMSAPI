@@ -1,6 +1,7 @@
 using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Financials;
 using TRAMSAPI.Domain.Entities;
+using TRAMSAPI.Domain.Enums;
 
 namespace TRAMSAPI.Application.Interfaces;
 
@@ -12,26 +13,42 @@ public interface IFinancialRepository
     Task<AccountNumber> AddAccountAsync(AccountNumber entity, CancellationToken ct = default);
     Task UpdateAccountAsync(AccountNumber entity, CancellationToken ct = default);
 
-    // AmountTally
+    // AmountTally & Crew Settlement
     Task<(IReadOnlyList<AmountTally> Items, int TotalCount)> GetPagedTalliesAsync(long tenantId, AmountTallyFilterDto filter, CancellationToken ct = default);
     Task<AmountTally?> GetTallyByIdAsync(long tenantId, long id, CancellationToken ct = default);
+    Task<IReadOnlyList<UnsettledCrewAssignmentDto>> GetUnsettledCrewAssignmentsAsync(long tenantId, long? userId, CancellationToken ct = default);
+    Task<JobCrewAssignment?> GetCrewAssignmentByIdAsync(long tenantId, long jobCrewId, CancellationToken ct = default);
+    Task SetCrewSettledStatusAsync(long tenantId, long jobCrewId, bool isSettled, CancellationToken ct = default);
+    Task<bool> HasOtherActiveTallyForCrewAsync(long tenantId, long jobCrewId, long excludeAmountTallyId, CancellationToken ct = default);
     Task<AmountTally> AddTallyAsync(AmountTally entity, CancellationToken ct = default);
     Task UpdateTallyAsync(AmountTally entity, CancellationToken ct = default);
 
-    // SalaryConfig
-    Task<(IReadOnlyList<SalaryConfig> Items, int TotalCount)> GetPagedSalaryConfigsAsync(long tenantId, long? userId, PaginationFilterDto filter, CancellationToken ct = default);
+    // SalaryConfig & Rule Resolution
+    Task<(IReadOnlyList<SalaryConfig> Items, int TotalCount)> GetPagedSalaryConfigsAsync(long tenantId, SalaryConfigFilterDto filter, CancellationToken ct = default);
     Task<SalaryConfig?> GetSalaryConfigByIdAsync(long tenantId, long id, CancellationToken ct = default);
-    Task<bool> SalaryConfigExistsForUserAsync(long tenantId, long userId, long? excludeId = null, CancellationToken ct = default);
+    Task<(IReadOnlyList<SalaryConfig> Configs, long? VehicleTypeId)> GetSalaryRuleResolutionDataAsync(long tenantId, long userId, long? vehicleId, CancellationToken ct = default);
+    Task<MonthlyPayrollContextData?> GetMonthlyPayrollContextAsync(long tenantId, long userId, int year, int month, CancellationToken ct = default);
     Task<SalaryConfig> AddSalaryConfigAsync(SalaryConfig entity, CancellationToken ct = default);
     Task UpdateSalaryConfigAsync(SalaryConfig entity, CancellationToken ct = default);
 
     Task<bool> UserExistsAsync(long tenantId, long userId, CancellationToken ct = default);
+    Task<bool> VehicleTypeExistsAsync(long tenantId, long vehicleTypeId, CancellationToken ct = default);
+    Task<bool> VehicleExistsAsync(long tenantId, long vehicleId, CancellationToken ct = default);
+    Task<bool> ImplementAssetExistsAsync(long tenantId, long implementAssetId, CancellationToken ct = default);
 
     // Reports
     Task<DashboardSummaryDto> GetDashboardSummaryAsync(long tenantId, CancellationToken ct = default);
     Task<PagedResultDto<FinancialReportRowDto>> GetFinancialReportAsync(long tenantId, ReportFilterDto filter, CancellationToken ct = default);
     Task<PagedResultDto<VehicleUtilizationReportRowDto>> GetVehicleUtilizationReportAsync(long tenantId, ReportFilterDto filter, CancellationToken ct = default);
     Task<PagedResultDto<DriverPayrollReportRowDto>> GetDriverPayrollReportAsync(long tenantId, ReportFilterDto filter, CancellationToken ct = default);
+}
+
+public sealed class MonthlyPayrollContextData
+{
+    public required string UserName { get; init; }
+    public IReadOnlyList<SalaryConfig> Configs { get; init; } = Array.Empty<SalaryConfig>();
+    public IReadOnlyList<JobCrewAssignment> CrewAssignments { get; init; } = Array.Empty<JobCrewAssignment>();
+    public decimal PaidSoFar { get; init; }
 }
 
 public interface IIfscLookupService
@@ -58,6 +75,7 @@ public interface IAmountTallyService
 {
     Task<ServiceResult<PagedResultDto<AmountTallyDto>>> GetAllAsync(long tenantId, AmountTallyFilterDto filter, CancellationToken ct = default);
     Task<ServiceResult<AmountTallyDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default);
+    Task<ServiceResult<IReadOnlyList<UnsettledCrewAssignmentDto>>> GetUnsettledCrewAsync(long tenantId, long? userId = null, CancellationToken ct = default);
     Task<ServiceResult<AmountTallyDto>> CreateAsync(long tenantId, long actorUserId, CreateAmountTallyRequest request, CancellationToken ct = default);
     Task<ServiceResult<AmountTallyDto>> UpdateAsync(long tenantId, long id, UpdateAmountTallyRequest request, CancellationToken ct = default);
     Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, CancellationToken ct = default);
@@ -65,8 +83,10 @@ public interface IAmountTallyService
 
 public interface ISalaryConfigService
 {
-    Task<ServiceResult<PagedResultDto<SalaryConfigDto>>> GetAllAsync(long tenantId, long? userId, PaginationFilterDto filter, CancellationToken ct = default);
+    Task<ServiceResult<PagedResultDto<SalaryConfigDto>>> GetAllAsync(long tenantId, SalaryConfigFilterDto filter, CancellationToken ct = default);
     Task<ServiceResult<SalaryConfigDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default);
+    Task<ServiceResult<ResolveSalaryRuleDto>> ResolveRuleAsync(long tenantId, long userId, long? vehicleId, long? implementAssetId, CrewRoleType crewRoleType, DateOnly? workDate = null, CancellationToken ct = default);
+    Task<ServiceResult<MonthlyPayrollSummaryDto>> GetMonthlyProrationAsync(long tenantId, long userId, int year, int month, CancellationToken ct = default);
     Task<ServiceResult<SalaryConfigDto>> CreateAsync(long tenantId, long actorUserId, CreateSalaryConfigRequest request, CancellationToken ct = default);
     Task<ServiceResult<SalaryConfigDto>> UpdateAsync(long tenantId, long id, UpdateSalaryConfigRequest request, CancellationToken ct = default);
     Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, CancellationToken ct = default);

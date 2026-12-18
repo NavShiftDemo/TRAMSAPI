@@ -7,6 +7,7 @@ public class AdditionalJob : ISoftDeletable
     public long WaitingId { get; set; }
     public long TenantId { get; set; }
     public long JobId { get; set; }
+    public long? JobVehicleLogId { get; set; }
     public DateTime WaitingStartTime { get; set; }
     public DateTime WaitingEndTime { get; set; }
     public decimal Amount { get; set; }
@@ -17,4 +18,5 @@ public class AdditionalJob : ISoftDeletable
 
     // Navigation properties
     public virtual Job? Job { get; set; }
+    public virtual JobVehicleLog? JobVehicleLog { get; set; }
 }

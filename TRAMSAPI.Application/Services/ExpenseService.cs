@@ -199,55 +199,20 @@ public class ExpenseService : BaseService, IExpenseService
             : _currentUser.TenantId!.Value;
     }
 
-    private async Task<string?> ValidateExpenseReferencesAsync(
+    private Task<string?> ValidateExpenseReferencesAsync(
         long tenantId,
         long expenseCategoryId,
         bool isForVehicle,
         long? vehicleId,
         long? vehicleMaintenanceRecordId,
-        long? currentCategoryId)
-    {
-        var category = await _repository.GetCategoryAsync(tenantId, expenseCategoryId);
-        if (category == null)
-        {
-            return "Invalid expense category.";
-        }
-
-        if (!category.IsActive && expenseCategoryId != currentCategoryId)
-        {
-            return "Selected expense category is inactive.";
-        }
-
-        if (!isForVehicle && (vehicleId.HasValue || vehicleMaintenanceRecordId.HasValue))
-        {
-            return "VehicleId and VehicleMaintenanceRecordId can only be set when IsForVehicle is true.";
-        }
-
-        if (vehicleId.HasValue)
-        {
-            var vehicleExists = await _repository.VehicleExistsAsync(tenantId, vehicleId.Value);
-            if (!vehicleExists)
-            {
-                return "Invalid vehicle.";
-            }
-        }
-
-        if (vehicleMaintenanceRecordId.HasValue)
-        {
-            var maintenanceRecord = await _repository.GetMaintenanceRecordAsync(tenantId, vehicleMaintenanceRecordId.Value);
-            if (maintenanceRecord == null)
-            {
-                return "Invalid vehicle maintenance record.";
-            }
-
-            if (vehicleId.HasValue && maintenanceRecord.VehicleId != vehicleId.Value)
-            {
-                return "The specified maintenance record does not belong to the selected vehicle.";
-            }
-        }
-
-        return null;
-    }
+        long? currentCategoryId) =>
+        _repository.ValidateExpenseReferencesAsync(
+            tenantId,
+            expenseCategoryId,
+            isForVehicle,
+            vehicleId,
+            vehicleMaintenanceRecordId,
+            currentCategoryId);
 
     private static ExpenseDto MapToDto(Expense expense) => new()
     {

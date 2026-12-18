@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using TRAMSAPI.Application.Common.Caching;
 using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Menu;
 using TRAMSAPI.Application.Interfaces;
@@ -8,16 +10,21 @@ namespace TRAMSAPI.Application.Services;
 
 public class MenuService : BaseService, IMenuService
 {
+    private const string MenuListScope = "menus-list";
+
     private readonly IMenuRepository _menuRepository;
     private readonly ICurrentUser _currentUser;
+    private readonly IMemoryCache _memoryCache;
 
     public MenuService(
         IMenuRepository menuRepository,
         ICurrentUser currentUser,
+        IMemoryCache memoryCache,
         ILogger<MenuService> logger) : base(logger)
     {
         _menuRepository = menuRepository;
         _currentUser = currentUser;
+        _memoryCache = memoryCache;
     }
 
     public Task<ServiceResult<MenuResponseDto>> CreateMenuAsync(
@@ -49,6 +56,7 @@ public class MenuService : BaseService, IMenuService
             };
 
             await _menuRepository.AddAsync(menu);
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
             var created = await _menuRepository.GetByIdAsync(menu.MenuId) ?? menu;
             return ServiceResult<MenuResponseDto>.Created(MapToResponse(created), "Menu created successfully.");
         }, "creating menu");
@@ -59,7 +67,14 @@ public class MenuService : BaseService, IMenuService
         ExecuteAsync(async () =>
         {
             var effectiveFilter = filter ?? new PaginationFilterDto();
-            var menus = await _menuRepository.GetAllAsync();
+            var catalogVersion = VersionedCacheHelper.GetMenuCatalogVersion(_memoryCache);
+            var listKey = CacheKeys.TenantLookupData(MenuListScope, 0, catalogVersion, catalogVersion);
+
+            if (!_memoryCache.TryGetValue(listKey, out List<MenuMaster>? menus) || menus == null)
+            {
+                menus = await _menuRepository.GetAllAsync();
+                _memoryCache.Set(listKey, menus, TimeSpan.FromMinutes(10));
+            }
 
             var isFullAccess = _currentUser.IsSystemUser || _currentUser.IsInRole("Developer");
             IEnumerable<MenuMaster> query = isFullAccess ? menus : menus.Where(m => !m.IsSystemMenu);
@@ -125,6 +140,7 @@ public class MenuService : BaseService, IMenuService
             menu.DisplayOrder = request.DisplayOrder;
 
             await _menuRepository.UpdateAsync(menu);
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
             var updated = await _menuRepository.GetByIdAsync(menu.MenuId) ?? menu;
             return ServiceResult<MenuResponseDto>.Ok(MapToResponse(updated), "Menu updated successfully.");
         }, $"updating menu {menuId}");
@@ -143,6 +159,7 @@ public class MenuService : BaseService, IMenuService
 
             menu.IsActive = isActive;
             await _menuRepository.UpdateAsync(menu);
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
 
             return ServiceResult<bool>.Ok(
                 true,
@@ -162,6 +179,7 @@ public class MenuService : BaseService, IMenuService
 
             menu.IsDelete = true;
             await _menuRepository.UpdateAsync(menu);
+            VersionedCacheHelper.InvalidateMenuCatalog(_memoryCache);
             return ServiceResult<bool>.Ok(true, "Menu deleted successfully.");
         }, $"deleting menu {menuId}");
 

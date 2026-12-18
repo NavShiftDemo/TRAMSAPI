@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
-using TRAMSAPI.Application.DTOs.Common;
 using TRAMSAPI.Application.DTOs.Financials;
 using TRAMSAPI.Application.Interfaces;
+using TRAMSAPI.Domain.Enums;
 using TRAMSAPI.Web.Common;
 
 namespace TRAMSAPI.Web.Controllers.Financials;
@@ -17,12 +17,12 @@ public class SalaryConfigsController : ApiControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] long? userId, [FromQuery] PaginationFilterDto filter, CancellationToken ct)
+    public async Task<IActionResult> GetAll([FromQuery] SalaryConfigFilterDto filter, CancellationToken ct)
     {
         if (!TryResolveTenantId(filter.TenantId, out var tenantId, out var error))
             return error!;
 
-        var result = await _service.GetAllAsync(tenantId, userId, filter, ct);
+        var result = await _service.GetAllAsync(tenantId, filter, ct);
         return FromServiceResult(result);
     }
 
@@ -33,6 +33,44 @@ public class SalaryConfigsController : ApiControllerBase
             return error!;
 
         var result = await _service.GetByIdAsync(resolvedTenantId, id, ct);
+        return FromServiceResult(result);
+    }
+
+    [HttpGet("resolve")]
+    public async Task<IActionResult> ResolveRule(
+        [FromQuery] long userId,
+        [FromQuery] long? vehicleId,
+        [FromQuery] long? implementAssetId,
+        [FromQuery] CrewRoleType crewRoleType = CrewRoleType.Driver,
+        [FromQuery] DateOnly? workDate = null,
+        [FromQuery] long? tenantId = null,
+        CancellationToken ct = default)
+    {
+        if (userId <= 0)
+            return FailResponse(StatusCodes.Status400BadRequest, "UserId must be greater than zero.");
+
+        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+            return error!;
+
+        var result = await _service.ResolveRuleAsync(resolvedTenantId, userId, vehicleId, implementAssetId, crewRoleType, workDate, ct);
+        return FromServiceResult(result);
+    }
+
+    [HttpGet("monthly-proration")]
+    public async Task<IActionResult> GetMonthlyProration(
+        [FromQuery] long userId,
+        [FromQuery] int year,
+        [FromQuery] int month,
+        [FromQuery] long? tenantId = null,
+        CancellationToken ct = default)
+    {
+        if (userId <= 0)
+            return FailResponse(StatusCodes.Status400BadRequest, "UserId must be greater than zero.");
+
+        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+            return error!;
+
+        var result = await _service.GetMonthlyProrationAsync(resolvedTenantId, userId, year, month, ct);
         return FromServiceResult(result);
     }
 

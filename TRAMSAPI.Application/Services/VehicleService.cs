@@ -23,12 +23,21 @@ public class VehicleService : BaseService, IVehicleService
             if (string.IsNullOrWhiteSpace(vehicleNumber))
                 return ServiceResult<VehicleResponseDto>.BadRequest("Vehicle number is required.");
 
-            if (await _repository.VehicleNumberExistsAsync(vehicleNumber, dto.TenantId))
-                return ServiceResult<VehicleResponseDto>.Conflict($"Vehicle with number '{vehicleNumber}' already exists.");
+            var checks = await _repository.ValidateVehicleReferencesAsync(
+                vehicleNumber,
+                dto.VehicleTypeId,
+                dto.VehicleBrandId,
+                dto.FuelTypeId,
+                dto.TenantId);
 
-            var refError = await ValidateReferencesAsync(dto.VehicleTypeId, dto.VehicleBrandId, dto.FuelTypeId, dto.TenantId);
-            if (refError != null)
-                return ServiceResult<VehicleResponseDto>.NotFound(refError);
+            if (checks.NumberExists)
+                return ServiceResult<VehicleResponseDto>.Conflict($"Vehicle with number '{vehicleNumber}' already exists.");
+            if (!checks.TypeExists)
+                return ServiceResult<VehicleResponseDto>.NotFound($"Vehicle type with ID {dto.VehicleTypeId} not found.");
+            if (!checks.BrandExists)
+                return ServiceResult<VehicleResponseDto>.NotFound($"Vehicle brand with ID {dto.VehicleBrandId} not found.");
+            if (!checks.FuelExists)
+                return ServiceResult<VehicleResponseDto>.NotFound($"Fuel type with ID {dto.FuelTypeId} not found.");
 
             var entity = new Vehicle
             {
@@ -61,19 +70,14 @@ public class VehicleService : BaseService, IVehicleService
         ExecuteAsync(async () =>
         {
             var effectiveFilter = filter ?? new PaginationFilterDto();
-            var entities = (await _repository.GetAllAsync(tenantId)).ToList();
-
-            if (effectiveFilter.NormalizedSearch is { } search)
-            {
-                entities = entities.Where(v =>
-                    v.VehicleNumber.ToLowerInvariant().Contains(search) ||
-                    (v.ModelName != null && v.ModelName.ToLowerInvariant().Contains(search)) ||
-                    (v.Brand?.BrandName != null && v.Brand.BrandName.ToLowerInvariant().Contains(search)) ||
-                    (v.VehicleType?.TypeName != null && v.VehicleType.TypeName.ToLowerInvariant().Contains(search))).ToList();
-            }
+            var (items, totalCount) = await _repository.GetPagedAsync(tenantId, effectiveFilter);
 
             return ServiceResult<PagedResultDto<VehicleResponseDto>>.Ok(
-                ToPagedResult(entities, effectiveFilter, MapToResponse));
+                PagedResultDto<VehicleResponseDto>.Create(
+                    items.Select(MapToResponse).ToList(),
+                    totalCount,
+                    effectiveFilter.NormalizedPageNumber,
+                    effectiveFilter.NormalizedPageSize));
         }, "retrieving vehicles");
 
     public Task<ServiceResult<VehicleResponseDto>> GetByIdAsync(long id, long tenantId) =>
@@ -96,12 +100,22 @@ public class VehicleService : BaseService, IVehicleService
             if (entity == null)
                 return ServiceResult<VehicleResponseDto>.NotFound($"Vehicle with ID {id} not found.");
 
-            if (await _repository.VehicleNumberExistsAsync(vehicleNumber, tenantId, id))
-                return ServiceResult<VehicleResponseDto>.Conflict($"Vehicle with number '{vehicleNumber}' already exists.");
+            var checks = await _repository.ValidateVehicleReferencesAsync(
+                vehicleNumber,
+                dto.VehicleTypeId,
+                dto.VehicleBrandId,
+                dto.FuelTypeId,
+                tenantId,
+                excludeVehicleId: id);
 
-            var refError = await ValidateReferencesAsync(dto.VehicleTypeId, dto.VehicleBrandId, dto.FuelTypeId, tenantId);
-            if (refError != null)
-                return ServiceResult<VehicleResponseDto>.NotFound(refError);
+            if (checks.NumberExists)
+                return ServiceResult<VehicleResponseDto>.Conflict($"Vehicle with number '{vehicleNumber}' already exists.");
+            if (!checks.TypeExists)
+                return ServiceResult<VehicleResponseDto>.NotFound($"Vehicle type with ID {dto.VehicleTypeId} not found.");
+            if (!checks.BrandExists)
+                return ServiceResult<VehicleResponseDto>.NotFound($"Vehicle brand with ID {dto.VehicleBrandId} not found.");
+            if (!checks.FuelExists)
+                return ServiceResult<VehicleResponseDto>.NotFound($"Fuel type with ID {dto.FuelTypeId} not found.");
 
             entity.VehicleTypeId = dto.VehicleTypeId;
             entity.VehicleBrandId = dto.VehicleBrandId;

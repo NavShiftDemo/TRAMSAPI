@@ -26,6 +26,16 @@ public class ImplementAssetsController : ApiControllerBase
         return FromServiceResult(result);
     }
 
+    [HttpGet("next-code")]
+    public async Task<IActionResult> GetNextCode([FromQuery] long? tenantId, CancellationToken ct)
+    {
+        if (!TryResolveTenantId(tenantId, out var resolvedTenantId, out var error))
+            return error!;
+
+        var result = await _service.GetNextCodeAsync(resolvedTenantId, ct);
+        return FromServiceResult(result);
+    }
+
     [HttpGet("{id:long}")]
     public async Task<IActionResult> GetById(long id, [FromQuery] long? tenantId, CancellationToken ct)
     {

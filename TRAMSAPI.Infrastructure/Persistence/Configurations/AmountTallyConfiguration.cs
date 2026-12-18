@@ -23,6 +23,9 @@ public class AmountTallyConfiguration : IEntityTypeConfiguration<AmountTally>
                .HasColumnName("user_id")
                .IsRequired();
 
+        builder.Property(e => e.JobCrewId)
+               .HasColumnName("job_crew_id");
+
         builder.Property(e => e.Amount)
                .HasColumnName("amount")
                .HasColumnType("numeric(18,2)")
@@ -49,10 +52,21 @@ public class AmountTallyConfiguration : IEntityTypeConfiguration<AmountTally>
                .HasForeignKey(e => e.UserId)
                .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(e => e.JobCrewAssignment)
+               .WithMany(c => c.AmountTallies)
+               .HasForeignKey(e => e.JobCrewId)
+               .IsRequired(false)
+               .OnDelete(DeleteBehavior.Restrict);
+
         builder.Property(e => e.IsDelete)
                .HasColumnName("is_delete")
                .HasDefaultValue(false)
                .IsRequired();
+
+        builder.HasIndex(e => new { e.TenantId, e.CreatedAt })
+               .HasDatabaseName("ix_tb_trams_amount_tally_tenant_created")
+               .IsDescending(false, true)
+               .HasFilter("is_delete = false");
 
         builder.HasQueryFilter(e => !e.IsDelete);
     }

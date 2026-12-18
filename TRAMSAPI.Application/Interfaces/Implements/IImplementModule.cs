@@ -19,6 +19,7 @@ public interface IImplementRepository
     Task<(IReadOnlyList<ImplementAsset> Items, int TotalCount)> GetPagedAssetsAsync(long tenantId, ImplementAssetFilterDto filter, CancellationToken ct = default);
     Task<ImplementAsset?> GetAssetByIdAsync(long tenantId, long id, CancellationToken ct = default);
     Task<bool> AssetCodeExistsAsync(long tenantId, string code, long? excludeId = null, CancellationToken ct = default);
+    Task<string> GetNextImplementCodeAsync(long tenantId, CancellationToken ct = default);
     Task<Dictionary<long, string>> GetMasterNamesAsync(long tenantId, CancellationToken ct = default);
     Task<ImplementAsset> AddAssetAsync(ImplementAsset entity, CancellationToken ct = default);
     Task UpdateAssetAsync(ImplementAsset entity, CancellationToken ct = default);
@@ -37,6 +38,7 @@ public interface IImplementAssetService
 {
     Task<ServiceResult<PagedResultDto<ImplementAssetDto>>> GetAllAsync(long tenantId, ImplementAssetFilterDto filter, CancellationToken ct = default);
     Task<ServiceResult<ImplementAssetDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default);
+    Task<ServiceResult<string>> GetNextCodeAsync(long tenantId, CancellationToken ct = default);
     Task<ServiceResult<ImplementAssetDto>> CreateAsync(long tenantId, long actorUserId, CreateImplementAssetRequest request, CancellationToken ct = default);
     Task<ServiceResult<ImplementAssetDto>> UpdateAsync(long tenantId, long id, UpdateImplementAssetRequest request, CancellationToken ct = default);
     Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, CancellationToken ct = default);

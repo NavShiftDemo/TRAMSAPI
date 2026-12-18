@@ -75,9 +75,12 @@ public class UpdateAccountNumberRequest
     public string MobileNumber { get; set; } = string.Empty;
 }
 
+// ── Amount Tallies & Crew Wage Settlement ─────────────────────────────────────
+
 public class AmountTallyFilterDto : PaginationFilterDto
 {
     public long? UserId { get; set; }
+    public long? JobCrewId { get; set; }
     public TransactionType? TransactionType { get; set; }
     public DateTime? FromDate { get; set; }
     public DateTime? ToDate { get; set; }
@@ -89,11 +92,34 @@ public class AmountTallyDto
     public long TenantId { get; set; }
     public long UserId { get; set; }
     public string? UserName { get; set; }
+    public long? JobCrewId { get; set; }
+    public string? JobKey { get; set; }
+    public DateOnly? WorkDate { get; set; }
+    public string? VehicleNumber { get; set; }
+    public string? CrewRoleLabel { get; set; }
     public decimal Amount { get; set; }
     public TransactionType TransactionType { get; set; }
     public string TransactionTypeLabel => TransactionType.ToString();
     public decimal? Incentive { get; set; }
     public DateTime CreatedAt { get; set; }
+}
+
+public class UnsettledCrewAssignmentDto
+{
+    public long JobCrewId { get; set; }
+    public long JobId { get; set; }
+    public string JobKey { get; set; } = string.Empty;
+    public long JobVehicleLogId { get; set; }
+    public DateOnly WorkDate { get; set; }
+    public string? VehicleNumber { get; set; }
+    public long UserId { get; set; }
+    public string? UserName { get; set; }
+    public CrewRoleType CrewRoleType { get; set; }
+    public string CrewRoleTypeLabel => CrewRoleType.ToString();
+    public long? SalaryConfigId { get; set; }
+    public decimal EarnedAmount { get; set; }
+    public decimal BataAllowance { get; set; }
+    public decimal TotalPayable => EarnedAmount + BataAllowance;
 }
 
 public class CreateAmountTallyRequest
@@ -102,6 +128,9 @@ public class CreateAmountTallyRequest
 
     [Range(1, long.MaxValue)]
     public long UserId { get; set; }
+
+    [Range(1, long.MaxValue)]
+    public long? JobCrewId { get; set; }
 
     [Range(typeof(decimal), "0.01", "999999999999.99")]
     public decimal Amount { get; set; }
@@ -123,38 +152,177 @@ public class UpdateAmountTallyRequest
     public decimal? Incentive { get; set; }
 }
 
+// ── Salary Config v2 (Rule Engine + Temporary Overrides) ──────────────────────
+
+public class SalaryConfigFilterDto : PaginationFilterDto
+{
+    public long? UserId { get; set; }
+    public CrewRoleType? CrewRoleType { get; set; }
+    public long? VehicleTypeId { get; set; }
+    public long? VehicleId { get; set; }
+    public SalaryBasisType? SalaryBasis { get; set; }
+    public bool? IsTemporaryOverride { get; set; }
+    public bool? IsActive { get; set; }
+}
+
 public class SalaryConfigDto
 {
     public long SalaryConfigId { get; set; }
     public long TenantId { get; set; }
-    public long UserId { get; set; }
+    public long? UserId { get; set; }
     public string? UserName { get; set; }
+    public CrewRoleType CrewRoleType { get; set; }
+    public string CrewRoleTypeLabel => CrewRoleType.ToString();
+    public long? VehicleTypeId { get; set; }
+    public string? VehicleTypeName { get; set; }
+    public long? VehicleId { get; set; }
+    public string? VehicleNumber { get; set; }
+    public long? ImplementAssetId { get; set; }
+    public string? ImplementCode { get; set; }
+    public SalaryBasisType SalaryBasis { get; set; }
+    public string SalaryBasisLabel => SalaryBasis.ToString();
     public decimal SalaryAmount { get; set; }
-    public UnitsType SalaryType { get; set; }
-    public string SalaryTypeLabel => SalaryType.ToString();
+    public decimal? DefaultBata { get; set; }
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public bool IsTemporaryOverride { get; set; }
+    public string? Notes { get; set; }
+    public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
-public class CreateSalaryConfigRequest
+public class ResolveSalaryRuleDto
+{
+    public bool Matched { get; set; }
+    public long? SalaryConfigId { get; set; }
+    public string MatchTier { get; set; } = "None";
+    public SalaryBasisType SalaryBasis { get; set; } = SalaryBasisType.Daily_Wage;
+    public string SalaryBasisLabel => SalaryBasis.ToString();
+    public decimal RateApplied { get; set; }
+    public decimal DefaultBata { get; set; }
+    public bool IsTemporaryOverride { get; set; }
+    public DateOnly? EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public string? Notes { get; set; }
+}
+
+public class MonthlyPayrollSummaryDto
+{
+    public long UserId { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public int Year { get; set; }
+    public int Month { get; set; }
+    public int DaysInMonth { get; set; }
+    public decimal MonthlyFixedBase { get; set; }
+    public int DailyWageOverrideDays { get; set; }
+    public decimal ProratedMonthlyPay { get; set; }
+    public decimal DailyWageEarned { get; set; }
+    public decimal OtherJobWagesEarned { get; set; }
+    public decimal BataTotal { get; set; }
+    public decimal GrossCalculatedPay { get; set; }
+    public decimal PaidSoFar { get; set; }
+    public decimal NetBalanceDue { get; set; }
+}
+
+public class CreateSalaryConfigRequest : IValidatableObject
 {
     public long TenantId { get; set; }
 
     [Range(1, long.MaxValue)]
-    public long UserId { get; set; }
+    public long? UserId { get; set; }
+
+    public CrewRoleType CrewRoleType { get; set; } = CrewRoleType.Driver;
+
+    [Range(1, long.MaxValue)]
+    public long? VehicleTypeId { get; set; }
+
+    [Range(1, long.MaxValue)]
+    public long? VehicleId { get; set; }
+
+    [Range(1, long.MaxValue)]
+    public long? ImplementAssetId { get; set; }
+
+    public SalaryBasisType SalaryBasis { get; set; } = SalaryBasisType.Daily_Wage;
 
     [Range(typeof(decimal), "0.01", "999999999999.99")]
     public decimal SalaryAmount { get; set; }
 
-    public UnitsType SalaryType { get; set; } = UnitsType.Days;
+    [Range(typeof(decimal), "0", "999999999999.99")]
+    public decimal? DefaultBata { get; set; } = 0m;
+
+    public DateOnly EffectiveFrom { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    public DateOnly? EffectiveTo { get; set; }
+    public bool IsTemporaryOverride { get; set; }
+
+    [MaxLength(255)]
+    public string? Notes { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (EffectiveTo.HasValue && EffectiveTo.Value < EffectiveFrom)
+            yield return new ValidationResult("EffectiveTo cannot be earlier than EffectiveFrom.", new[] { nameof(EffectiveTo) });
+
+        if (IsTemporaryOverride)
+        {
+            if (!UserId.HasValue)
+                yield return new ValidationResult("Temporary override must specify a UserId.", new[] { nameof(UserId) });
+            if (!EffectiveTo.HasValue)
+                yield return new ValidationResult("Temporary override must specify an EffectiveTo end date.", new[] { nameof(EffectiveTo) });
+        }
+    }
 }
 
-public class UpdateSalaryConfigRequest
+public class UpdateSalaryConfigRequest : IValidatableObject
 {
+    [Range(1, long.MaxValue)]
+    public long? UserId { get; set; }
+
+    public CrewRoleType CrewRoleType { get; set; } = CrewRoleType.Driver;
+
+    [Range(1, long.MaxValue)]
+    public long? VehicleTypeId { get; set; }
+
+    [Range(1, long.MaxValue)]
+    public long? VehicleId { get; set; }
+
+    [Range(1, long.MaxValue)]
+    public long? ImplementAssetId { get; set; }
+
+    public SalaryBasisType SalaryBasis { get; set; } = SalaryBasisType.Daily_Wage;
+
     [Range(typeof(decimal), "0.01", "999999999999.99")]
     public decimal SalaryAmount { get; set; }
 
-    public UnitsType SalaryType { get; set; }
+    [Range(typeof(decimal), "0", "999999999999.99")]
+    public decimal? DefaultBata { get; set; } = 0m;
+
+    public DateOnly EffectiveFrom { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    public DateOnly? EffectiveTo { get; set; }
+    public bool IsTemporaryOverride { get; set; }
+
+    [MaxLength(255)]
+    public string? Notes { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (EffectiveTo.HasValue && EffectiveTo.Value < EffectiveFrom)
+            yield return new ValidationResult("EffectiveTo cannot be earlier than EffectiveFrom.", new[] { nameof(EffectiveTo) });
+
+        if (IsTemporaryOverride)
+        {
+            if (!UserId.HasValue)
+                yield return new ValidationResult("Temporary override must specify a UserId.", new[] { nameof(UserId) });
+            if (!EffectiveTo.HasValue)
+                yield return new ValidationResult("Temporary override must specify an EffectiveTo end date.", new[] { nameof(EffectiveTo) });
+        }
+    }
 }
+
+// ── Reports ───────────────────────────────────────────────────────────────────
 
 public class ReportFilterDto : PaginationFilterDto
 {
@@ -209,6 +377,7 @@ public class DriverPayrollReportRowDto
     public decimal? ConfiguredSalary { get; set; }
     public string? SalaryType { get; set; }
     public int CompletedJobs { get; set; }
+    public decimal TotalEarnedWages { get; set; }
     public decimal TotalPaidSalaryAndBonuses { get; set; }
     public decimal TotalIncentives { get; set; }
     public decimal TotalDeductions { get; set; }

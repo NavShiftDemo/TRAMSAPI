@@ -20,42 +20,71 @@ public class RateCardService : BaseService, IRateCardService
         ExecuteAsync(async () =>
         {
             var (items, total) = await _repo.GetPagedRateCardsAsync(tenantId, filter, ct);
+            var customerIds = items.Where(r => r.CustomerId.HasValue).Select(r => r.CustomerId!.Value).Distinct().ToList();
+            var customerNames = await _repo.GetCustomerNamesAsync(tenantId, customerIds, ct);
+
             return ServiceResult<PagedResultDto<RateCardDto>>.Ok(
-                PagedResultDto<RateCardDto>.Create(items.Select(MapRateCard).ToList(), total, filter.NormalizedPageNumber, filter.NormalizedPageSize));
-        }, "retrieving rate cards");
+                PagedResultDto<RateCardDto>.Create(
+                    items.Select(r => MapRateCard(r, r.CustomerId.HasValue ? customerNames.GetValueOrDefault(r.CustomerId.Value) : null)).ToList(),
+                    total,
+                    filter.NormalizedPageNumber,
+                    filter.NormalizedPageSize));
+        }, "retrieving rate cards", ct);
 
     public Task<ServiceResult<RateCardDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
             var entity = await _repo.GetRateCardByIdAsync(tenantId, id, asNoTracking: true, ct);
-            return entity == null
-                ? ServiceResult<RateCardDto>.NotFound($"Rate card {id} not found.")
-                : ServiceResult<RateCardDto>.Ok(MapRateCard(entity));
-        }, $"retrieving rate card {id}");
+            if (entity == null)
+                return ServiceResult<RateCardDto>.NotFound($"Rate card {id} not found.");
+
+            string? customerName = null;
+            if (entity.CustomerId.HasValue)
+            {
+                var names = await _repo.GetCustomerNamesAsync(tenantId, [entity.CustomerId.Value], ct);
+                customerName = names.GetValueOrDefault(entity.CustomerId.Value);
+            }
+
+            return ServiceResult<RateCardDto>.Ok(MapRateCard(entity, customerName));
+        }, $"retrieving rate card {id}", ct);
 
     public Task<ServiceResult<RateCardDto>> CreateAsync(long tenantId, long actorUserId, CreateRateCardRequest request, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
-            if (await ValidateRateCardTargetAsync(tenantId, request.VehicleId, request.ImplementAssetId, ct) is { } validationError)
+            if (await ValidateRateCardTargetAsync(tenantId, request.VehicleTypeId, request.VehicleId, request.ImplementAssetId, request.CustomerId, request.Items, ct) is { } validationError)
                 return validationError;
 
             var entity = new RateCard
             {
                 TenantId = tenantId,
+                RateCardName = request.RateCardName.Trim(),
+                VehicleTypeId = request.VehicleTypeId,
                 VehicleId = request.VehicleId,
                 ImplementAssetId = request.ImplementAssetId,
-                CalculationType_1 = request.CalculationType_1,
-                CalculationType_2 = request.CalculationType_2,
-                Amount = request.Amount,
+                CustomerId = request.CustomerId,
+                WaitingChargePerHour = request.WaitingChargePerHour,
+                IsActive = request.IsActive,
                 Description = NormalizeOptional(request.Description),
-                WaitingTimeCharge = request.WaitingTimeCharge,
                 CreatedAt = DateTime.UtcNow,
-                CreatedBy = actorUserId
+                CreatedBy = actorUserId,
+                Items = request.Items.Select(i => new RateCardItem
+                {
+                    TenantId = tenantId,
+                    ChargeType = i.ChargeType,
+                    UnitType = i.UnitType,
+                    UnitRate = i.UnitRate,
+                    MinUnits = i.MinUnits ?? 0m,
+                    IsMandatory = i.IsMandatory
+                }).ToList()
             };
 
             var created = await _repo.AddRateCardAsync(entity, ct);
-            return ServiceResult<RateCardDto>.Created(MapRateCard(created), "Rate card created successfully.");
-        }, "creating rate card");
+            string? customerName = created.CustomerId.HasValue
+                ? (await _repo.GetCustomerNamesAsync(tenantId, [created.CustomerId.Value], ct)).GetValueOrDefault(created.CustomerId.Value)
+                : null;
+
+            return ServiceResult<RateCardDto>.Created(MapRateCard(created, customerName), "Rate card created successfully.");
+        }, "creating rate card", ct);
 
     public Task<ServiceResult<RateCardDto>> UpdateAsync(long tenantId, long id, long actorUserId, UpdateRateCardRequest request, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
@@ -64,23 +93,39 @@ public class RateCardService : BaseService, IRateCardService
             if (entity == null)
                 return ServiceResult<RateCardDto>.NotFound($"Rate card {id} not found.");
 
-            if (await ValidateRateCardTargetAsync(tenantId, request.VehicleId, request.ImplementAssetId, ct) is { } validationError)
+            if (await ValidateRateCardTargetAsync(tenantId, request.VehicleTypeId, request.VehicleId, request.ImplementAssetId, request.CustomerId, request.Items, ct) is { } validationError)
                 return validationError;
 
+            entity.RateCardName = request.RateCardName.Trim();
+            entity.VehicleTypeId = request.VehicleTypeId;
             entity.VehicleId = request.VehicleId;
             entity.ImplementAssetId = request.ImplementAssetId;
-            entity.CalculationType_1 = request.CalculationType_1;
-            entity.CalculationType_2 = request.CalculationType_2;
-            entity.Amount = request.Amount;
+            entity.CustomerId = request.CustomerId;
+            entity.WaitingChargePerHour = request.WaitingChargePerHour;
+            entity.IsActive = request.IsActive;
             entity.Description = NormalizeOptional(request.Description);
-            entity.WaitingTimeCharge = request.WaitingTimeCharge;
             entity.UpdatedAt = DateTime.UtcNow;
             entity.UpdatedBy = actorUserId;
 
-            await _repo.UpdateRateCardAsync(entity, ct);
+            var newItems = request.Items.Select(i => new RateCardItem
+            {
+                TenantId = tenantId,
+                RateCardId = id,
+                ChargeType = i.ChargeType,
+                UnitType = i.UnitType,
+                UnitRate = i.UnitRate,
+                MinUnits = i.MinUnits ?? 0m,
+                IsMandatory = i.IsMandatory
+            }).ToList();
+
+            await _repo.UpdateRateCardAsync(entity, newItems, ct);
             var reloaded = await _repo.GetRateCardByIdAsync(tenantId, id, asNoTracking: true, ct) ?? entity;
-            return ServiceResult<RateCardDto>.Ok(MapRateCard(reloaded), "Rate card updated successfully.");
-        }, $"updating rate card {id}");
+            string? customerName = reloaded.CustomerId.HasValue
+                ? (await _repo.GetCustomerNamesAsync(tenantId, [reloaded.CustomerId.Value], ct)).GetValueOrDefault(reloaded.CustomerId.Value)
+                : null;
+
+            return ServiceResult<RateCardDto>.Ok(MapRateCard(reloaded, customerName), "Rate card updated successfully.");
+        }, $"updating rate card {id}", ct);
 
     public Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
@@ -90,48 +135,76 @@ public class RateCardService : BaseService, IRateCardService
                 return ServiceResult<bool>.NotFound($"Rate card {id} not found.");
 
             entity.IsDelete = true;
-            await _repo.UpdateRateCardAsync(entity, ct);
+            foreach (var item in entity.Items)
+            {
+                item.IsDelete = true;
+            }
+
+            await _repo.UpdateRateCardAsync(entity, null, ct);
             return ServiceResult<bool>.Ok(true, "Rate card deleted successfully.");
-        }, $"deleting rate card {id}");
+        }, $"deleting rate card {id}", ct);
 
     private async Task<ServiceResult<RateCardDto>?> ValidateRateCardTargetAsync(
         long tenantId,
+        long? vehicleTypeId,
         long? vehicleId,
         long? implementAssetId,
+        long? customerId,
+        IReadOnlyList<UpsertRateCardItemRequest>? items,
         CancellationToken ct)
     {
-        var hasVehicle = vehicleId.HasValue;
-        var hasImplement = implementAssetId.HasValue;
+        if (!vehicleTypeId.HasValue && !vehicleId.HasValue && !implementAssetId.HasValue)
+            return ServiceResult<RateCardDto>.BadRequest("Select a Vehicle Type, Vehicle, or Implement Asset.");
 
-        if (!hasVehicle && !hasImplement)
-            return ServiceResult<RateCardDto>.BadRequest("Select either a Vehicle or an Implement Asset.");
+        if (vehicleId.HasValue && implementAssetId.HasValue)
+            return ServiceResult<RateCardDto>.BadRequest("A Rate Card cannot target both a Vehicle and an Implement Asset.");
 
-        if (hasVehicle && hasImplement)
-            return ServiceResult<RateCardDto>.BadRequest("A Rate Card applies either to a Vehicle or to an Implement Asset, not both.");
+        if (items == null || items.Count == 0)
+            return ServiceResult<RateCardDto>.BadRequest("Add at least one unit rate line item.");
 
-        if (hasVehicle && !await _repo.VehicleExistsAsync(tenantId, vehicleId!.Value, ct))
+        if (vehicleTypeId.HasValue && !await _repo.VehicleTypeExistsAsync(tenantId, vehicleTypeId.Value, ct))
+            return ServiceResult<RateCardDto>.NotFound($"Vehicle type {vehicleTypeId.Value} not found.");
+
+        if (vehicleId.HasValue && !await _repo.VehicleExistsAsync(tenantId, vehicleId.Value, ct))
             return ServiceResult<RateCardDto>.NotFound($"Vehicle {vehicleId.Value} not found.");
 
-        if (hasImplement && !await _repo.ImplementAssetExistsAsync(tenantId, implementAssetId!.Value, ct))
+        if (implementAssetId.HasValue && !await _repo.ImplementAssetExistsAsync(tenantId, implementAssetId.Value, ct))
             return ServiceResult<RateCardDto>.NotFound($"Implement asset {implementAssetId.Value} not found.");
+
+        if (customerId.HasValue && !await _repo.CustomerExistsAsync(tenantId, customerId.Value, ct))
+            return ServiceResult<RateCardDto>.NotFound($"Customer user {customerId.Value} not found.");
 
         return null;
     }
 
-    internal static RateCardDto MapRateCard(RateCard r) => new()
+    internal static RateCardDto MapRateCard(RateCard r, string? customerName = null) => new()
     {
         RateCardId = r.RateCardId,
         TenantId = r.TenantId,
+        RateCardName = r.RateCardName,
+        VehicleTypeId = r.VehicleTypeId,
+        VehicleTypeName = r.VehicleType?.TypeName,
         VehicleId = r.VehicleId,
         VehicleNumber = r.Vehicle?.VehicleNumber,
         ImplementAssetId = r.ImplementAssetId,
         ImplementCode = r.ImplementAsset?.ImplementCode,
         ImplementName = r.ImplementAsset?.Name,
-        CalculationType_1 = r.CalculationType_1,
-        CalculationType_2 = r.CalculationType_2,
-        Amount = r.Amount,
+        CustomerId = r.CustomerId,
+        CustomerName = customerName,
+        WaitingChargePerHour = r.WaitingChargePerHour,
+        IsActive = r.IsActive,
         Description = r.Description,
-        WaitingTimeCharge = r.WaitingTimeCharge,
+        Items = r.Items.Where(i => !i.IsDelete).Select(i => new RateCardItemDto
+        {
+            RateCardItemId = i.RateCardItemId,
+            TenantId = i.TenantId,
+            RateCardId = i.RateCardId,
+            ChargeType = i.ChargeType,
+            UnitType = i.UnitType,
+            UnitRate = i.UnitRate,
+            MinUnits = i.MinUnits,
+            IsMandatory = i.IsMandatory
+        }).ToList(),
         CreatedAt = r.CreatedAt,
         UpdatedAt = r.UpdatedAt
     };
@@ -152,16 +225,7 @@ public class JobService : BaseService, IJobService
             if (filter.FromDate.HasValue && filter.ToDate.HasValue && filter.FromDate > filter.ToDate)
                 return ServiceResult<PagedResultDto<JobDto>>.BadRequest("FromDate cannot be later than ToDate.");
 
-            var (items, total) = await _repo.GetPagedJobsAsync(tenantId, filter, ct);
-            var customerNames = await _repo.GetCustomerNamesAsync(
-                tenantId,
-                items.Select(j => j.CustomerId).ToList(),
-                ct);
-
-            var dtos = items
-                .Select(j => MapJob(j, customerNames.GetValueOrDefault(j.CustomerId)))
-                .ToList();
-
+            var (dtos, total) = await _repo.GetPagedJobDtosAsync(tenantId, filter, ct);
             return ServiceResult<PagedResultDto<JobDto>>.Ok(
                 PagedResultDto<JobDto>.Create(dtos, total, filter.NormalizedPageNumber, filter.NormalizedPageSize));
         }, "retrieving jobs", ct);
@@ -169,18 +233,17 @@ public class JobService : BaseService, IJobService
     public Task<ServiceResult<JobDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
-            var entity = await _repo.GetJobByIdAsync(tenantId, id, asNoTracking: true, ct);
-            if (entity == null)
-                return ServiceResult<JobDto>.NotFound($"Job {id} not found.");
-
-            var customerNames = await _repo.GetCustomerNamesAsync(tenantId, [entity.CustomerId], ct);
-            return ServiceResult<JobDto>.Ok(MapJob(entity, customerNames.GetValueOrDefault(entity.CustomerId)));
+            var dto = await _repo.GetJobDtoByIdAsync(tenantId, id, ct);
+            return dto == null
+                ? ServiceResult<JobDto>.NotFound($"Job {id} not found.")
+                : ServiceResult<JobDto>.Ok(dto);
         }, $"retrieving job {id}", ct);
 
     public Task<ServiceResult<JobVehicleSetupDto>> GetVehicleSetupAsync(
         long tenantId,
         long vehicleId,
         long? implementAssetId = null,
+        long? customerId = null,
         CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
@@ -189,7 +252,6 @@ public class JobService : BaseService, IJobService
                 return ServiceResult<JobVehicleSetupDto>.NotFound($"Vehicle {vehicleId} not found.");
 
             IReadOnlyList<JobImplementOptionDto> implements = Array.Empty<JobImplementOptionDto>();
-            IReadOnlyList<RateCard> rateCards = Array.Empty<RateCard>();
 
             if (vehicle.IsImplement)
             {
@@ -197,24 +259,26 @@ public class JobService : BaseService, IJobService
 
                 if (implementAssetId.HasValue)
                 {
-                    var asset = await _repo.GetImplementAssetByIdAsync(tenantId, implementAssetId.Value, ct);
-                    if (asset == null)
-                        return ServiceResult<JobVehicleSetupDto>.NotFound($"Implement asset {implementAssetId.Value} not found.");
-
-                    if (!await _repo.IsImplementCompatibleWithVehicleAsync(tenantId, implementAssetId.Value, vehicle.VehicleTypeId, ct))
-                        return ServiceResult<JobVehicleSetupDto>.BadRequest("Selected implement is not compatible with the chosen vehicle type.");
-
-                    rateCards = await _repo.GetRateCardsForTargetAsync(tenantId, vehicleId: null, implementAssetId: implementAssetId.Value, ct);
+                    var compatibleAsset = implements.FirstOrDefault(i => i.ImplementAssetId == implementAssetId.Value);
+                    if (compatibleAsset == null)
+                    {
+                        var asset = await _repo.GetImplementAssetByIdAsync(tenantId, implementAssetId.Value, ct);
+                        return asset == null
+                            ? ServiceResult<JobVehicleSetupDto>.NotFound($"Implement asset {implementAssetId.Value} not found.")
+                            : ServiceResult<JobVehicleSetupDto>.BadRequest("Selected implement is not compatible with the chosen vehicle type.");
+                    }
                 }
             }
-            else
+            else if (implementAssetId.HasValue)
             {
-                if (implementAssetId.HasValue)
-                    return ServiceResult<JobVehicleSetupDto>.BadRequest("Selected vehicle does not use implements.");
-
-                rateCards = await _repo.GetRateCardsForTargetAsync(tenantId, vehicleId: vehicleId, implementAssetId: null, ct);
+                return ServiceResult<JobVehicleSetupDto>.BadRequest("Selected vehicle does not use implements.");
             }
 
+            var rateCards = await _repo.GetRateCardsForVehicleSetupAsync(tenantId, vehicleId, vehicle.VehicleTypeId, implementAssetId, customerId, ct);
+            var customerIds = rateCards.Where(r => r.CustomerId.HasValue).Select(r => r.CustomerId!.Value).Distinct().ToList();
+            var customerNames = customerIds.Count > 0
+                ? await _repo.GetCustomerNamesAsync(tenantId, customerIds, ct)
+                : new Dictionary<long, string>();
             var lastEndReading = await _repo.GetLastJobEndReadingAsync(tenantId, vehicleId, implementAssetId, ct);
 
             return ServiceResult<JobVehicleSetupDto>.Ok(new JobVehicleSetupDto
@@ -227,7 +291,9 @@ public class JobService : BaseService, IJobService
                 LastEndReading = lastEndReading,
                 SelectedImplementAssetId = implementAssetId,
                 Implements = implements,
-                RateCards = rateCards.Select(RateCardService.MapRateCard).ToList()
+                RateCards = rateCards.Select(r => RateCardService.MapRateCard(
+                    r,
+                    r.CustomerId.HasValue ? customerNames.GetValueOrDefault(r.CustomerId.Value) : null)).ToList()
             });
         }, "retrieving vehicle job setup", ct);
 
@@ -250,64 +316,65 @@ public class JobService : BaseService, IJobService
                 PagedResultDto<CustomerDropdownDto>.Create(dtos, total, filter.NormalizedPageNumber, filter.NormalizedPageSize));
         }, "retrieving customer users", ct);
 
+    public Task<ServiceResult<IReadOnlyList<CrewCandidateDropdownDto>>> GetCrewCandidatesAsync(
+        long tenantId,
+        string? search = null,
+        CancellationToken ct = default) =>
+        ExecuteAsync(async () =>
+        {
+            var candidates = await _repo.GetCrewCandidatesAsync(tenantId, search, ct);
+            return ServiceResult<IReadOnlyList<CrewCandidateDropdownDto>>.Ok(candidates);
+        }, "retrieving crew candidates", ct);
+
     public Task<ServiceResult<JobDto>> CreateAsync(long tenantId, long actorUserId, CreateJobRequest request, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
-            var (error, resolvedRateCardId, resolvedUnitType) = await ValidateAndResolveJobInputAsync(
+            var buildResult = await BuildValidatedLogsAsync(
                 tenantId,
-                request.VehicleId,
-                request.ImplementAssetId,
-                request.RateCardId,
-                request.UnitType,
-                request.DriverId,
+                actorUserId,
                 request.CustomerId,
-                request.From,
-                request.To,
-                existingVehicleId: null,
-                existingImplementId: null,
-                existingDriverId: null,
+                request.JobStartDate,
+                request.JobEndDate,
+                request.JobStatus,
+                request.VehicleLogs,
+                existingJob: null,
                 ct);
 
-            if (error != null)
-                return error;
+            if (buildResult.Error != null)
+                return buildResult.Error;
+
+            var logs = buildResult.Logs!;
+            var subtotal = logs.Sum(l => l.LineTotalAmount);
 
             var entity = new Job
             {
                 TenantId = tenantId,
-                VehicleId = request.VehicleId,
-                ImplementAssetId = request.ImplementAssetId,
-                RateCardId = resolvedRateCardId,
-                UnitType = resolvedUnitType,
-                DriverId = request.DriverId,
                 CustomerId = request.CustomerId,
-                From = request.From,
-                To = request.To,
-                AdditionalDetails = request.AdditionalDetails,
-                TotalAmount = request.TotalAmount,
+                JobStartDate = request.JobStartDate,
+                JobEndDate = request.JobEndDate,
+                WorkLocation = NormalizeOptional(request.WorkLocation),
+                JobStatus = request.JobStatus,
+                SubtotalAmount = subtotal,
+                AdditionalAmount = 0m,
+                TotalAmount = subtotal,
+                Notes = NormalizeOptional(request.Notes),
                 CreatedAt = DateTime.UtcNow,
-                CreatedBy = actorUserId
+                CreatedBy = actorUserId,
+                VehicleLogs = logs
             };
 
             var created = await _repo.AddJobAsync(entity, ct);
 
-            if (resolvedUnitType == UnitsType.Kilometers && request.To.HasValue)
-                await _repo.UpdateVehicleKilometersIfHigherAsync(tenantId, request.VehicleId, request.To.Value, ct);
+            if (buildResult.MaxKilometersByVehicle.Count > 0)
+                await _repo.UpdateVehicleKilometersBatchAsync(tenantId, buildResult.MaxKilometersByVehicle, ct);
 
-            var customerNames = await _repo.GetCustomerNamesAsync(tenantId, [created.CustomerId], ct);
-            var mapped = MapJob(created, customerNames.GetValueOrDefault(created.CustomerId));
-            var vehicleLabel = string.IsNullOrWhiteSpace(mapped.VehicleNumber)
-                ? $"Vehicle #{mapped.VehicleId}"
-                : mapped.VehicleNumber;
-            var driverLabel = string.IsNullOrWhiteSpace(mapped.DriverName)
-                ? $"Driver #{mapped.DriverId}"
-                : mapped.DriverName;
-            var customerLabel = string.IsNullOrWhiteSpace(mapped.CustomerName)
-                ? $"Client #{mapped.CustomerId}"
-                : mapped.CustomerName;
+            await _repo.SyncAssetAssignedStatusesAsync(tenantId, buildResult.TouchedVehicleIds, buildResult.TouchedImplementIds, ct);
 
+            var dto = await _repo.GetJobDtoByIdAsync(tenantId, created.JobId, ct);
+            var label = dto?.VehicleSummary ?? $"{logs.Count} vehicle log(s)";
             return ServiceResult<JobDto>.Created(
-                mapped,
-                $"Job {mapped.JobKey} created for {vehicleLabel} (Driver: {driverLabel}, Client: {customerLabel}).");
+                dto!,
+                $"Job {created.JobKey} created ({label}, Client: {dto?.CustomerName ?? $"Client #{created.CustomerId}"}).");
         }, "creating job", ct);
 
     public Task<ServiceResult<JobDto>> UpdateAsync(long tenantId, long id, long actorUserId, UpdateJobRequest request, CancellationToken ct = default) =>
@@ -317,47 +384,66 @@ public class JobService : BaseService, IJobService
             if (entity == null)
                 return ServiceResult<JobDto>.NotFound($"Job {id} not found.");
 
-            var (error, resolvedRateCardId, resolvedUnitType) = await ValidateAndResolveJobInputAsync(
+            if (entity.JobStatus == JobStatusType.Cancelled)
+                return ServiceResult<JobDto>.Conflict("Cancelled jobs cannot be modified.");
+
+            var (collected, discount, paymentCount) = await _repo.GetActiveJobPaymentTotalsAsync(tenantId, id, null, ct);
+
+            if (request.JobStatus == JobStatusType.Cancelled)
+            {
+                if (paymentCount > 0)
+                    return ServiceResult<JobDto>.Conflict("Cannot cancel a job that has recorded payments.");
+
+                if (await _repo.HasActiveAmountTallyForJobAsync(tenantId, id, ct))
+                    return ServiceResult<JobDto>.Conflict("Cannot cancel a job that has settled crew wage payouts.");
+            }
+
+            var buildResult = await BuildValidatedLogsAsync(
                 tenantId,
-                request.VehicleId,
-                request.ImplementAssetId,
-                request.RateCardId,
-                request.UnitType,
-                request.DriverId,
+                actorUserId,
                 request.CustomerId,
-                request.From,
-                request.To,
-                existingVehicleId: entity.VehicleId,
-                existingImplementId: entity.ImplementAssetId,
-                existingDriverId: entity.DriverId,
+                request.JobStartDate,
+                request.JobEndDate,
+                request.JobStatus,
+                request.VehicleLogs,
+                existingJob: entity,
                 ct);
 
-            if (error != null)
-                return error;
+            if (buildResult.Error != null)
+                return buildResult.Error;
 
-            entity.VehicleId = request.VehicleId;
-            entity.ImplementAssetId = request.ImplementAssetId;
-            entity.RateCardId = resolvedRateCardId;
-            entity.UnitType = resolvedUnitType;
-            entity.DriverId = request.DriverId;
+            var logs = buildResult.Logs!;
+            var subtotal = logs.Sum(l => l.LineTotalAmount);
+            var additional = entity.AdditionalJobs.Where(a => !a.IsDelete).Sum(a => a.Amount);
+            var newTotal = subtotal + additional;
+
+            if (paymentCount > 0 && newTotal + 0.01m < collected + discount)
+            {
+                return ServiceResult<JobDto>.Conflict(
+                    $"Cannot reduce job total ({newTotal:0.00}) below already recorded payments and discounts ({collected + discount:0.00}).");
+            }
+
             entity.CustomerId = request.CustomerId;
-            entity.From = request.From;
-            entity.To = request.To;
-            entity.AdditionalDetails = request.AdditionalDetails;
-            entity.TotalAmount = request.TotalAmount;
+            entity.JobStartDate = request.JobStartDate;
+            entity.JobEndDate = request.JobEndDate;
+            entity.WorkLocation = NormalizeOptional(request.WorkLocation);
+            entity.JobStatus = request.JobStatus;
+            entity.SubtotalAmount = subtotal;
+            entity.AdditionalAmount = additional;
+            entity.TotalAmount = newTotal;
+            entity.Notes = NormalizeOptional(request.Notes);
             entity.UpdatedAt = DateTime.UtcNow;
             entity.UpdatedBy = actorUserId;
 
-            await _repo.UpdateJobAsync(entity, ct);
+            await _repo.UpdateJobAsync(entity, logs, ct);
 
-            if (resolvedUnitType == UnitsType.Kilometers && request.To.HasValue)
-                await _repo.UpdateVehicleKilometersIfHigherAsync(tenantId, request.VehicleId, request.To.Value, ct);
+            if (buildResult.MaxKilometersByVehicle.Count > 0)
+                await _repo.UpdateVehicleKilometersBatchAsync(tenantId, buildResult.MaxKilometersByVehicle, ct);
 
-            var reloaded = await _repo.GetJobByIdAsync(tenantId, id, asNoTracking: true, ct) ?? entity;
-            var customerNames = await _repo.GetCustomerNamesAsync(tenantId, [reloaded.CustomerId], ct);
-            return ServiceResult<JobDto>.Ok(
-                MapJob(reloaded, customerNames.GetValueOrDefault(reloaded.CustomerId)),
-                "Job updated successfully.");
+            await _repo.SyncAssetAssignedStatusesAsync(tenantId, buildResult.TouchedVehicleIds, buildResult.TouchedImplementIds, ct);
+
+            var reloaded = await _repo.GetJobDtoByIdAsync(tenantId, id, ct);
+            return ServiceResult<JobDto>.Ok(reloaded!, "Job updated successfully.");
         }, $"updating job {id}", ct);
 
     public Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, CancellationToken ct = default) =>
@@ -367,163 +453,406 @@ public class JobService : BaseService, IJobService
             if (entity == null)
                 return ServiceResult<bool>.NotFound($"Job {id} not found.");
 
-            entity.IsDelete = true;
-            await _repo.UpdateJobAsync(entity, ct);
+            var (_, _, paymentCount) = await _repo.GetActiveJobPaymentTotalsAsync(tenantId, id, null, ct);
+            if (paymentCount > 0)
+                return ServiceResult<bool>.Conflict("Cannot delete a job that has recorded payments. Delete payments first.");
+
+            if (await _repo.HasActiveAmountTallyForJobAsync(tenantId, id, ct))
+                return ServiceResult<bool>.Conflict("Cannot delete a job that has settled crew wage payouts.");
+
+            var touchedVehicles = entity.VehicleLogs.Select(l => l.VehicleId).Distinct().ToList();
+            var touchedImplements = entity.VehicleLogs.Where(l => l.ImplementAssetId.HasValue).Select(l => l.ImplementAssetId!.Value).Distinct().ToList();
+
+            await _repo.SoftDeleteJobAsync(entity, ct);
+            await _repo.SyncAssetAssignedStatusesAsync(tenantId, touchedVehicles, touchedImplements, ct);
             return ServiceResult<bool>.Ok(true, "Job deleted successfully.");
         }, $"deleting job {id}", ct);
 
-    private async Task<(ServiceResult<JobDto>? Error, long? RateCardId, UnitsType? UnitType)> ValidateAndResolveJobInputAsync(
+    private async Task<(
+        ServiceResult<JobDto>? Error,
+        List<JobVehicleLog>? Logs,
+        Dictionary<long, decimal> MaxKilometersByVehicle,
+        HashSet<long> TouchedVehicleIds,
+        HashSet<long> TouchedImplementIds)> BuildValidatedLogsAsync(
         long tenantId,
-        long vehicleId,
-        long? implementAssetId,
-        long? rateCardId,
-        UnitsType? unitType,
-        long driverId,
+        long actorUserId,
         long customerId,
-        decimal from,
-        decimal? to,
-        long? existingVehicleId,
-        long? existingImplementId,
-        long? existingDriverId,
+        DateOnly jobStartDate,
+        DateOnly? jobEndDate,
+        JobStatusType jobStatus,
+        IReadOnlyList<UpsertJobVehicleLogRequest> logRequests,
+        Job? existingJob,
         CancellationToken ct)
     {
-        if (to.HasValue && to.Value < from)
-            return (ServiceResult<JobDto>.BadRequest("Ending reading (To) cannot be less than starting reading (From)."), null, null);
+        var maxKm = new Dictionary<long, decimal>();
+        var touchedVehicles = new HashSet<long>();
+        var touchedImplements = new HashSet<long>();
 
-        var vehicle = await _repo.GetVehicleByIdAsync(tenantId, vehicleId, ct);
-        if (vehicle == null)
-            return (ServiceResult<JobDto>.NotFound($"Vehicle {vehicleId} not found."), null, null);
+        if (jobEndDate.HasValue && jobEndDate.Value < jobStartDate)
+            return (ServiceResult<JobDto>.BadRequest("JobEndDate cannot be earlier than JobStartDate."), null, maxKm, touchedVehicles, touchedImplements);
 
-        if (vehicleId != existingVehicleId &&
-            (vehicle.VehicleStatus == Status.Inactive || vehicle.VehicleStatus == Status.Maintenance))
-        {
-            return (ServiceResult<JobDto>.BadRequest($"Vehicle {vehicle.VehicleNumber} is currently {vehicle.VehicleStatus}."), null, null);
-        }
-
-        if (!vehicle.IsImplement && implementAssetId.HasValue)
-            return (ServiceResult<JobDto>.BadRequest("Selected vehicle does not use implements. Remove ImplementAssetId."), null, null);
-
-        if (vehicle.IsImplement && !implementAssetId.HasValue)
-            return (ServiceResult<JobDto>.BadRequest("Selected vehicle uses implements. Please select an Implement."), null, null);
-
-        if (vehicle.IsImplement && implementAssetId.HasValue)
-        {
-            var asset = await _repo.GetImplementAssetByIdAsync(tenantId, implementAssetId.Value, ct);
-            if (asset == null)
-                return (ServiceResult<JobDto>.NotFound($"Implement asset {implementAssetId.Value} not found."), null, null);
-
-            if (implementAssetId.Value != existingImplementId &&
-                (asset.Status == Status.Inactive || asset.Status == Status.Maintenance))
-            {
-                return (ServiceResult<JobDto>.BadRequest($"Implement asset {asset.ImplementCode} is currently {asset.Status}."), null, null);
-            }
-
-            if (!await _repo.IsImplementCompatibleWithVehicleAsync(tenantId, implementAssetId.Value, vehicle.VehicleTypeId, ct))
-                return (ServiceResult<JobDto>.BadRequest("Selected implement is not compatible with the chosen vehicle type."), null, null);
-        }
-
-        if (driverId != existingDriverId)
-        {
-            if (!await _repo.DriverUserExistsAsync(tenantId, driverId, ct))
-                return (ServiceResult<JobDto>.NotFound($"Driver user {driverId} not found or does not have an active Driver role/profile."), null, null);
-        }
-        else if (!await _repo.UserExistsAsync(tenantId, driverId, ct))
-        {
-            return (ServiceResult<JobDto>.NotFound($"Driver user {driverId} not found."), null, null);
-        }
+        if (logRequests == null || logRequests.Count == 0)
+            return (ServiceResult<JobDto>.BadRequest("Add at least one vehicle work log."), null, maxKm, touchedVehicles, touchedImplements);
 
         if (!await _repo.CustomerExistsAsync(tenantId, customerId, ct))
-            return (ServiceResult<JobDto>.NotFound($"Customer user {customerId} not found or does not have an active Customer/Client role."), null, null);
+            return (ServiceResult<JobDto>.NotFound($"Customer user {customerId} not found or does not have an active Customer/Client role."), null, maxKm, touchedVehicles, touchedImplements);
 
-        // Rate cards belong strictly either to Vehicle (when no implement) or to Implement (never both).
-        var targetVehicleId = vehicle.IsImplement ? (long?)null : vehicleId;
-        var targetImplementId = vehicle.IsImplement ? implementAssetId : null;
+        var existingLogsById = existingJob?.VehicleLogs.ToDictionary(l => l.JobVehicleLogId) ?? new Dictionary<long, JobVehicleLog>();
+        var existingVehicles = existingJob?.VehicleLogs.Select(l => l.VehicleId).ToHashSet();
+        var existingImplements = existingJob?.VehicleLogs.Where(l => l.ImplementAssetId.HasValue).Select(l => l.ImplementAssetId!.Value).ToHashSet();
 
-        long? resolvedRateCardId = rateCardId;
-        var resolvedUnitType = unitType;
-
-        if (rateCardId.HasValue)
+        foreach (var existingLog in existingLogsById.Values)
         {
-            var rateCard = await _repo.GetRateCardByIdAsync(tenantId, rateCardId.Value, asNoTracking: true, ct);
-            if (rateCard == null)
-                return (ServiceResult<JobDto>.NotFound($"Rate card {rateCardId.Value} not found."), null, null);
+            touchedVehicles.Add(existingLog.VehicleId);
+            if (existingLog.ImplementAssetId.HasValue)
+                touchedImplements.Add(existingLog.ImplementAssetId.Value);
+        }
 
-            if (rateCard.VehicleId != targetVehicleId || rateCard.ImplementAssetId != targetImplementId)
+        if (existingJob != null)
+        {
+            var requestedLogIds = new HashSet<long>();
+            foreach (var r in logRequests)
             {
-                var scopeLabel = vehicle.IsImplement ? "selected implement" : "selected vehicle";
-                return (ServiceResult<JobDto>.BadRequest($"Selected rate card does not belong to the {scopeLabel}."), null, null);
+                if (r.JobVehicleLogId.HasValue)
+                {
+                    if (!existingLogsById.ContainsKey(r.JobVehicleLogId.Value))
+                        return (ServiceResult<JobDto>.BadRequest($"Vehicle log {r.JobVehicleLogId.Value} does not belong to Job {existingJob.JobId}."), null, maxKm, touchedVehicles, touchedImplements);
+                    if (!requestedLogIds.Add(r.JobVehicleLogId.Value))
+                        return (ServiceResult<JobDto>.BadRequest($"Duplicate JobVehicleLogId {r.JobVehicleLogId.Value} in request."), null, maxKm, touchedVehicles, touchedImplements);
+                }
             }
 
-            if (resolvedUnitType.HasValue)
+            var linkedAdditionalLogs = await _repo.GetActiveAdditionalLogIdsAsync(tenantId, existingJob.JobId, ct);
+            foreach (var oldLog in existingLogsById.Values)
             {
-                if (!RateCardSupportsUnit(rateCard, resolvedUnitType.Value))
-                    return (ServiceResult<JobDto>.BadRequest($"Unit type '{resolvedUnitType.Value}' does not match the selected rate card."), null, null);
-            }
-            else
-            {
-                resolvedUnitType = rateCard.CalculationType_1;
+                if (!requestedLogIds.Contains(oldLog.JobVehicleLogId))
+                {
+                    if (linkedAdditionalLogs.Contains(oldLog.JobVehicleLogId))
+                        return (ServiceResult<JobDto>.BadRequest($"Cannot remove vehicle log #{oldLog.JobVehicleLogId} because waiting charges are linked to it."), null, maxKm, touchedVehicles, touchedImplements);
+
+                    if (oldLog.CrewAssignments.Any(c => c.IsSettled))
+                        return (ServiceResult<JobDto>.Conflict($"Cannot remove vehicle log #{oldLog.JobVehicleLogId} because one or more crew wage assignments are already settled."), null, maxKm, touchedVehicles, touchedImplements);
+                }
             }
         }
-        else
+
+        var vehicleIds = logRequests.Select(l => l.VehicleId).Distinct().ToList();
+        var implementIds = logRequests.Where(l => l.ImplementAssetId.HasValue).Select(l => l.ImplementAssetId!.Value).Distinct().ToList();
+        var rateCardIds = logRequests.Where(l => l.RateCardId.HasValue).Select(l => l.RateCardId!.Value).Distinct().ToList();
+        var crewUserIds = logRequests.SelectMany(l => l.CrewAssignments).Select(c => c.UserId).Distinct().ToList();
+
+        foreach (var vId in vehicleIds) touchedVehicles.Add(vId);
+        foreach (var iId in implementIds) touchedImplements.Add(iId);
+
+        var vehicles = await _repo.GetVehiclesByIdsAsync(tenantId, vehicleIds, ct);
+        var implements = implementIds.Count > 0
+            ? await _repo.GetImplementAssetsByIdsAsync(tenantId, implementIds, ct)
+            : new Dictionary<long, ImplementAsset>();
+        var rateCards = rateCardIds.Count > 0
+            ? await _repo.GetRateCardsByIdsAsync(tenantId, rateCardIds, ct)
+            : new Dictionary<long, RateCard>();
+        var activeUsers = crewUserIds.Count > 0
+            ? await _repo.GetActiveUserIdsAsync(tenantId, crewUserIds, ct)
+            : new HashSet<long>();
+        var salaryConfigs = crewUserIds.Count > 0
+            ? await _repo.GetActiveSalaryConfigsForCrewResolutionAsync(tenantId, crewUserIds, ct)
+            : Array.Empty<SalaryConfig>();
+
+        // Cache implement compatibility lookups per VehicleTypeId
+        var compatByVehicleType = new Dictionary<long, HashSet<long>>();
+        var now = DateTime.UtcNow;
+        var builtLogs = new List<JobVehicleLog>(logRequests.Count);
+
+        for (var idx = 0; idx < logRequests.Count; idx++)
         {
-            var targetCards = await _repo.GetRateCardsForTargetAsync(tenantId, targetVehicleId, targetImplementId, ct);
-            if (targetCards.Count > 0)
+            var logReq = logRequests[idx];
+            var logNum = idx + 1;
+
+            JobVehicleLog? matchedExistingLog = null;
+            if (logReq.JobVehicleLogId.HasValue)
+                existingLogsById.TryGetValue(logReq.JobVehicleLogId.Value, out matchedExistingLog);
+
+            if (logReq.EndReading.HasValue && logReq.StartReading.HasValue && logReq.EndReading.Value < logReq.StartReading.Value)
+                return (ServiceResult<JobDto>.BadRequest($"Vehicle log #{logNum}: EndReading cannot be less than StartReading."), null, maxKm, touchedVehicles, touchedImplements);
+
+            if (jobStatus == JobStatusType.Completed && logReq.StartReading.HasValue && !logReq.EndReading.HasValue)
+                return (ServiceResult<JobDto>.BadRequest($"Vehicle log #{logNum}: EndReading is required when completing a job with a StartReading."), null, maxKm, touchedVehicles, touchedImplements);
+
+            if (logReq.EndTime.HasValue && logReq.StartTime.HasValue && logReq.EndTime.Value < logReq.StartTime.Value)
+                return (ServiceResult<JobDto>.BadRequest($"Vehicle log #{logNum}: EndTime cannot be earlier than StartTime."), null, maxKm, touchedVehicles, touchedImplements);
+
+            if (!vehicles.TryGetValue(logReq.VehicleId, out var vehicle))
+                return (ServiceResult<JobDto>.NotFound($"Vehicle {logReq.VehicleId} not found (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+            if ((existingVehicles == null || !existingVehicles.Contains(logReq.VehicleId)) &&
+                (vehicle.VehicleStatus == Status.Inactive || vehicle.VehicleStatus == Status.Maintenance))
             {
-                if (resolvedUnitType.HasValue)
+                return (ServiceResult<JobDto>.BadRequest($"Vehicle {vehicle.VehicleNumber} is currently {vehicle.VehicleStatus}."), null, maxKm, touchedVehicles, touchedImplements);
+            }
+
+            if (!vehicle.IsImplement && logReq.ImplementAssetId.HasValue)
+                return (ServiceResult<JobDto>.BadRequest($"Vehicle {vehicle.VehicleNumber} does not use implements (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+            if (vehicle.IsImplement && !logReq.ImplementAssetId.HasValue)
+                return (ServiceResult<JobDto>.BadRequest($"Vehicle {vehicle.VehicleNumber} requires selecting an Implement (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+            ImplementAsset? selectedImplement = null;
+            if (logReq.ImplementAssetId.HasValue)
+            {
+                if (!implements.TryGetValue(logReq.ImplementAssetId.Value, out selectedImplement))
+                    return (ServiceResult<JobDto>.NotFound($"Implement asset {logReq.ImplementAssetId.Value} not found (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+                if ((existingImplements == null || !existingImplements.Contains(selectedImplement.ImplementAssetId)) &&
+                    (selectedImplement.Status == Status.Inactive || selectedImplement.Status == Status.Maintenance))
                 {
-                    var matchingCards = targetCards.Where(c => RateCardSupportsUnit(c, resolvedUnitType.Value)).ToList();
-                    if (matchingCards.Count == 0)
-                        return (ServiceResult<JobDto>.BadRequest($"Unit type '{resolvedUnitType.Value}' does not match any rate card configured for this selection."), null, null);
-
-                    if (matchingCards.Count > 1)
-                        return (ServiceResult<JobDto>.BadRequest($"Multiple rate cards match unit type '{resolvedUnitType.Value}' for this selection. Please specify RateCardId."), null, null);
-
-                    resolvedRateCardId = matchingCards[0].RateCardId;
+                    return (ServiceResult<JobDto>.BadRequest($"Implement {selectedImplement.ImplementCode} is currently {selectedImplement.Status}."), null, maxKm, touchedVehicles, touchedImplements);
                 }
-                else if (targetCards.Count == 1)
+
+                if (!compatByVehicleType.TryGetValue(vehicle.VehicleTypeId, out var allowedImpls))
                 {
-                    resolvedRateCardId = targetCards[0].RateCardId;
-                    resolvedUnitType = targetCards[0].CalculationType_1;
+                    allowedImpls = await _repo.GetCompatibleImplementIdsAsync(tenantId, vehicle.VehicleTypeId, implementIds, ct);
+                    compatByVehicleType[vehicle.VehicleTypeId] = allowedImpls;
+                }
+
+                if (!allowedImpls.Contains(selectedImplement.ImplementAssetId))
+                    return (ServiceResult<JobDto>.BadRequest($"Implement {selectedImplement.ImplementCode} is not compatible with vehicle {vehicle.VehicleNumber}."), null, maxKm, touchedVehicles, touchedImplements);
+            }
+
+            if (jobStatus == JobStatusType.In_Progress)
+            {
+                var startUtc = logReq.StartTime?.ToUniversalTime();
+                var endUtc = logReq.EndTime?.ToUniversalTime();
+
+                var (vehicleConflict, implementConflict) = await _repo.GetInProgressAssetConflictAsync(
+                    tenantId,
+                    vehicle.VehicleId,
+                    logReq.ImplementAssetId,
+                    startUtc,
+                    endUtc,
+                    existingJob?.JobId,
+                    ct);
+
+                if (vehicleConflict)
+                    return (ServiceResult<JobDto>.Conflict($"Vehicle {vehicle.VehicleNumber} is already assigned to another active In-Progress job (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+                if (implementConflict && selectedImplement != null)
+                    return (ServiceResult<JobDto>.Conflict($"Implement {selectedImplement.ImplementCode} is already assigned to another active In-Progress job (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+                foreach (var prev in builtLogs)
+                {
+                    var timesOverlapOrOpenEnded = prev.StartTime.HasValue && prev.EndTime.HasValue && startUtc.HasValue && endUtc.HasValue
+                        ? prev.StartTime.Value < endUtc.Value && prev.EndTime.Value > startUtc.Value
+                        : prev.WorkDate == logReq.WorkDate;
+
+                    if (!timesOverlapOrOpenEnded)
+                        continue;
+
+                    if (prev.VehicleId == vehicle.VehicleId)
+                        return (ServiceResult<JobDto>.Conflict($"Vehicle {vehicle.VehicleNumber} cannot be assigned twice in overlapping In-Progress logs (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+                    if (selectedImplement != null && prev.ImplementAssetId == selectedImplement.ImplementAssetId)
+                        return (ServiceResult<JobDto>.Conflict($"Implement {selectedImplement.ImplementCode} cannot be assigned twice in overlapping In-Progress logs (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+                }
+            }
+
+            RateCard? selectedRateCard = null;
+            if (logReq.RateCardId.HasValue)
+            {
+                if (!rateCards.TryGetValue(logReq.RateCardId.Value, out selectedRateCard))
+                    return (ServiceResult<JobDto>.NotFound($"Rate card {logReq.RateCardId.Value} not found (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+                var keepingExistingCard = matchedExistingLog?.RateCardId == selectedRateCard.RateCardId;
+                if (!selectedRateCard.IsActive && !keepingExistingCard)
+                    return (ServiceResult<JobDto>.BadRequest($"Rate card '{selectedRateCard.RateCardName}' is inactive (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+                if (selectedRateCard.ImplementAssetId.HasValue && selectedRateCard.ImplementAssetId.Value != logReq.ImplementAssetId)
+                    return (ServiceResult<JobDto>.BadRequest($"Rate card '{selectedRateCard.RateCardName}' is for a different implement asset (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+                if (selectedRateCard.VehicleId.HasValue && selectedRateCard.VehicleId.Value != logReq.VehicleId)
+                    return (ServiceResult<JobDto>.BadRequest($"Rate card '{selectedRateCard.RateCardName}' is for a different vehicle (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+                if (!selectedRateCard.VehicleId.HasValue && !selectedRateCard.ImplementAssetId.HasValue &&
+                    selectedRateCard.VehicleTypeId.HasValue && selectedRateCard.VehicleTypeId.Value != vehicle.VehicleTypeId)
+                    return (ServiceResult<JobDto>.BadRequest($"Rate card '{selectedRateCard.RateCardName}' does not match vehicle type for {vehicle.VehicleNumber} (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+                if (selectedRateCard.CustomerId.HasValue && selectedRateCard.CustomerId.Value != customerId)
+                    return (ServiceResult<JobDto>.BadRequest($"Rate card '{selectedRateCard.RateCardName}' belongs to a different customer contract (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+            }
+
+            if (logReq.BillingItems == null || logReq.BillingItems.Count == 0)
+                return (ServiceResult<JobDto>.BadRequest($"Vehicle log #{logNum} must contain at least one billing item."), null, maxKm, touchedVehicles, touchedImplements);
+
+            var existingBillingById = matchedExistingLog?.BillingItems.ToDictionary(b => b.JobBillingItemId) ?? new Dictionary<long, JobBillingItem>();
+            var seenBillingIds = new HashSet<long>();
+            var billingItems = new List<JobBillingItem>(logReq.BillingItems.Count);
+            foreach (var b in logReq.BillingItems)
+            {
+                if (b.JobBillingItemId.HasValue)
+                {
+                    if (matchedExistingLog == null || !existingBillingById.ContainsKey(b.JobBillingItemId.Value))
+                        return (ServiceResult<JobDto>.BadRequest($"Vehicle log #{logNum}: Billing item {b.JobBillingItemId.Value} does not belong to this vehicle log."), null, maxKm, touchedVehicles, touchedImplements);
+                    if (!seenBillingIds.Add(b.JobBillingItemId.Value))
+                        return (ServiceResult<JobDto>.BadRequest($"Vehicle log #{logNum}: Duplicate JobBillingItemId {b.JobBillingItemId.Value}."), null, maxKm, touchedVehicles, touchedImplements);
+                }
+
+                if (selectedRateCard != null)
+                {
+                    var matchingRateItem = selectedRateCard.Items.FirstOrDefault(ri => !ri.IsDelete && ri.ChargeType == b.ChargeType && ri.UnitType == b.UnitType);
+                    if (matchingRateItem is { IsMandatory: true, MinUnits: > 0 } && b.Quantity < matchingRateItem.MinUnits.Value)
+                        return (ServiceResult<JobDto>.BadRequest($"Vehicle log #{logNum}: {b.ChargeType} ({b.UnitType}) requires at least {matchingRateItem.MinUnits.Value} minimum units."), null, maxKm, touchedVehicles, touchedImplements);
+                }
+
+                var lineAmt = Math.Round(b.Quantity * b.RatePerUnit, 2, MidpointRounding.AwayFromZero);
+                billingItems.Add(new JobBillingItem
+                {
+                    JobBillingItemId = b.JobBillingItemId ?? 0,
+                    TenantId = tenantId,
+                    ChargeType = b.ChargeType,
+                    UnitType = b.UnitType,
+                    Quantity = b.Quantity,
+                    RatePerUnit = b.RatePerUnit,
+                    Amount = lineAmt,
+                    Description = NormalizeOptional(b.Description)
+                });
+            }
+
+            var lineTotal = billingItems.Sum(b => b.Amount);
+
+            if (selectedRateCard != null)
+            {
+                var mandatoryGroups = selectedRateCard.Items
+                    .Where(ri => !ri.IsDelete && ri.IsMandatory)
+                    .GroupBy(ri => ri.ChargeType);
+
+                foreach (var group in mandatoryGroups)
+                {
+                    var satisfied = billingItems.Any(b =>
+                        b.ChargeType == group.Key &&
+                        group.Any(ri => ri.UnitType == b.UnitType));
+
+                    if (!satisfied)
+                    {
+                        return (ServiceResult<JobDto>.BadRequest(
+                            $"Vehicle log #{logNum}: Rate card '{selectedRateCard.RateCardName}' requires a mandatory {group.Key} billing item."),
+                            null, maxKm, touchedVehicles, touchedImplements);
+                    }
+                }
+            }
+
+            if (logReq.EndReading.HasValue && billingItems.Any(b => b.UnitType == UnitsType.Kilometers))
+            {
+                if (!maxKm.TryGetValue(vehicle.VehicleId, out var curMax) || logReq.EndReading.Value > curMax)
+                    maxKm[vehicle.VehicleId] = logReq.EndReading.Value;
+            }
+
+            var existingCrewById = matchedExistingLog?.CrewAssignments.ToDictionary(c => c.JobCrewId) ?? new Dictionary<long, JobCrewAssignment>();
+            var seenCrewIds = new HashSet<long>();
+            var seenCrewRoleKeys = new HashSet<(long UserId, CrewRoleType Role)>();
+
+            var crewEntities = new List<JobCrewAssignment>(logReq.CrewAssignments.Count);
+            foreach (var c in logReq.CrewAssignments)
+            {
+                if (c.JobCrewId.HasValue)
+                {
+                    if (matchedExistingLog == null || !existingCrewById.ContainsKey(c.JobCrewId.Value))
+                        return (ServiceResult<JobDto>.BadRequest($"Vehicle log #{logNum}: Crew assignment {c.JobCrewId.Value} does not belong to this vehicle log."), null, maxKm, touchedVehicles, touchedImplements);
+                    if (!seenCrewIds.Add(c.JobCrewId.Value))
+                        return (ServiceResult<JobDto>.BadRequest($"Vehicle log #{logNum}: Duplicate JobCrewId {c.JobCrewId.Value}."), null, maxKm, touchedVehicles, touchedImplements);
+                }
+
+                if (!seenCrewRoleKeys.Add((c.UserId, c.CrewRoleType)))
+                    return (ServiceResult<JobDto>.BadRequest($"Vehicle log #{logNum}: Duplicate crew assignment for user {c.UserId} as {c.CrewRoleType}."), null, maxKm, touchedVehicles, touchedImplements);
+
+                if (!activeUsers.Contains(c.UserId))
+                    return (ServiceResult<JobDto>.NotFound($"Crew user {c.UserId} not found or inactive (log #{logNum})."), null, maxKm, touchedVehicles, touchedImplements);
+
+                JobCrewAssignment? existingCrew = null;
+                if (c.JobCrewId.HasValue)
+                    existingCrewById.TryGetValue(c.JobCrewId.Value, out existingCrew);
+
+                var resolved = SalaryRuleResolver.Resolve(
+                    salaryConfigs,
+                    c.UserId,
+                    c.CrewRoleType,
+                    vehicle.VehicleId,
+                    vehicle.VehicleTypeId,
+                    logReq.ImplementAssetId,
+                    logReq.WorkDate);
+
+                long? salaryConfigId = c.SalaryConfigId ?? (resolved.Matched ? resolved.SalaryConfigId : null);
+                decimal bataAllowance = Math.Round(c.BataAllowance ?? (resolved.Matched ? resolved.DefaultBata : 0m), 2, MidpointRounding.AwayFromZero);
+
+                decimal earnedAmount;
+                if (c.EarnedAmount.HasValue)
+                {
+                    earnedAmount = Math.Round(c.EarnedAmount.Value, 2, MidpointRounding.AwayFromZero);
+                }
+                else if (resolved.Matched)
+                {
+                    var workedUnits = SalaryRuleResolver.InferWorkedUnitsIfNeeded(resolved.SalaryBasis, 0m, billingItems);
+                    earnedAmount = SalaryRuleResolver.CalculateEarnedAmount(resolved.SalaryBasis, resolved.RateApplied, workedUnits, lineTotal);
                 }
                 else
                 {
-                    return (ServiceResult<JobDto>.BadRequest("Multiple rate cards exist for this selection. Please specify RateCardId or UnitType."), null, null);
+                    earnedAmount = 0m;
                 }
+
+                if (existingCrew is { IsSettled: true })
+                {
+                    if (existingCrew.UserId != c.UserId ||
+                        existingCrew.CrewRoleType != c.CrewRoleType ||
+                        (c.EarnedAmount.HasValue && earnedAmount != existingCrew.EarnedAmount) ||
+                        (c.BataAllowance.HasValue && bataAllowance != (existingCrew.BataAllowance ?? 0m)))
+                    {
+                        return (ServiceResult<JobDto>.Conflict($"Vehicle log #{logNum}: Crew assignment #{existingCrew.JobCrewId} is already settled and cannot change staff or wage amounts."), null, maxKm, touchedVehicles, touchedImplements);
+                    }
+                }
+
+                crewEntities.Add(new JobCrewAssignment
+                {
+                    JobCrewId = c.JobCrewId ?? 0,
+                    TenantId = tenantId,
+                    UserId = c.UserId,
+                    CrewRoleType = c.CrewRoleType,
+                    SalaryConfigId = existingCrew?.IsSettled == true ? existingCrew.SalaryConfigId : salaryConfigId,
+                    EarnedAmount = existingCrew?.IsSettled == true ? existingCrew.EarnedAmount : earnedAmount,
+                    BataAllowance = existingCrew?.IsSettled == true ? existingCrew.BataAllowance : bataAllowance,
+                    IsSettled = existingCrew?.IsSettled ?? false,
+                    CreatedAt = existingCrew?.CreatedAt ?? now,
+                    CreatedBy = existingCrew?.CreatedBy ?? actorUserId
+                });
             }
+
+            if (matchedExistingLog != null)
+            {
+                var settledOmitted = matchedExistingLog.CrewAssignments.FirstOrDefault(oldCrew => oldCrew.IsSettled && !seenCrewIds.Contains(oldCrew.JobCrewId));
+                if (settledOmitted != null)
+                    return (ServiceResult<JobDto>.Conflict($"Vehicle log #{logNum}: Cannot remove crew assignment #{settledOmitted.JobCrewId} because it has already been settled."), null, maxKm, touchedVehicles, touchedImplements);
+            }
+
+            builtLogs.Add(new JobVehicleLog
+            {
+                JobVehicleLogId = logReq.JobVehicleLogId ?? 0,
+                TenantId = tenantId,
+                WorkDate = logReq.WorkDate,
+                VehicleId = logReq.VehicleId,
+                ImplementAssetId = logReq.ImplementAssetId,
+                RateCardId = logReq.RateCardId,
+                StartReading = logReq.StartReading,
+                EndReading = logReq.EndReading,
+                StartTime = logReq.StartTime?.ToUniversalTime(),
+                EndTime = logReq.EndTime?.ToUniversalTime(),
+                LineTotalAmount = lineTotal,
+                Remarks = NormalizeOptional(logReq.Remarks),
+                CreatedAt = matchedExistingLog?.CreatedAt ?? now,
+                CreatedBy = matchedExistingLog?.CreatedBy ?? actorUserId,
+                BillingItems = billingItems,
+                CrewAssignments = crewEntities
+            });
         }
 
-        return (null, resolvedRateCardId, resolvedUnitType);
+        return (null, builtLogs, maxKm, touchedVehicles, touchedImplements);
     }
-
-    private static bool RateCardSupportsUnit(RateCard card, UnitsType unitType) =>
-        card.CalculationType_1 == unitType ||
-        (card.CalculationType_2.HasValue && card.CalculationType_2.Value == unitType);
-
-    private static JobDto MapJob(Job j, string? customerName = null) => new()
-    {
-        JobId = j.JobId,
-        TenantId = j.TenantId,
-        VehicleId = j.VehicleId,
-        VehicleNumber = j.Vehicle?.VehicleNumber,
-        ImplementAssetId = j.ImplementAssetId,
-        ImplementCode = j.ImplementAsset?.ImplementCode,
-        ImplementName = j.ImplementAsset?.Name,
-        RateCardId = j.RateCardId,
-        RateCardAmount = j.RateCard?.Amount,
-        UnitType = j.UnitType,
-        DriverId = j.DriverId,
-        DriverName = j.Driver?.Name,
-        CustomerId = j.CustomerId,
-        CustomerName = customerName,
-        From = j.From,
-        To = j.To,
-        AdditionalDetails = j.AdditionalDetails,
-        TotalAmount = j.TotalAmount,
-        WaitingTotalAmount = j.AdditionalJobs.Sum(a => a.Amount),
-        JobKey = j.JobKey,
-        CreatedAt = j.CreatedAt,
-        UpdatedAt = j.UpdatedAt
-    };
 }
 
 public class AdditionalJobService : BaseService, IAdditionalJobService
@@ -541,7 +870,7 @@ public class AdditionalJobService : BaseService, IAdditionalJobService
             var (items, total) = await _repo.GetPagedAdditionalJobsAsync(tenantId, jobId, filter, ct);
             return ServiceResult<PagedResultDto<AdditionalJobDto>>.Ok(
                 PagedResultDto<AdditionalJobDto>.Create(items.Select(MapWaiting).ToList(), total, filter.NormalizedPageNumber, filter.NormalizedPageSize));
-        }, "retrieving waiting charges");
+        }, "retrieving waiting charges", ct);
 
     public Task<ServiceResult<AdditionalJobDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
@@ -550,7 +879,7 @@ public class AdditionalJobService : BaseService, IAdditionalJobService
             return entity == null
                 ? ServiceResult<AdditionalJobDto>.NotFound($"Additional job entry {id} not found.")
                 : ServiceResult<AdditionalJobDto>.Ok(MapWaiting(entity));
-        }, $"retrieving additional job entry {id}");
+        }, $"retrieving additional job entry {id}", ct);
 
     public Task<ServiceResult<AdditionalJobDto>> CreateAsync(long tenantId, long actorUserId, CreateAdditionalJobRequest request, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
@@ -558,24 +887,38 @@ public class AdditionalJobService : BaseService, IAdditionalJobService
             if (request.WaitingEndTime < request.WaitingStartTime)
                 return ServiceResult<AdditionalJobDto>.BadRequest("WaitingEndTime cannot be earlier than WaitingStartTime.");
 
-            if (await _repo.GetJobByIdAsync(tenantId, request.JobId, asNoTracking: true, ct) == null)
+            var job = await _repo.GetJobByIdAsync(tenantId, request.JobId, asNoTracking: true, ct);
+            if (job == null)
                 return ServiceResult<AdditionalJobDto>.NotFound($"Job {request.JobId} not found.");
+
+            if (job.JobStatus == JobStatusType.Cancelled)
+                return ServiceResult<AdditionalJobDto>.Conflict("Cannot add waiting charges to a cancelled job.");
+
+            if (request.JobVehicleLogId.HasValue && job.VehicleLogs.All(l => l.JobVehicleLogId != request.JobVehicleLogId.Value))
+                return ServiceResult<AdditionalJobDto>.BadRequest($"Vehicle log {request.JobVehicleLogId.Value} does not belong to Job {request.JobId}.");
+
+            var (amountError, resolvedAmount) = await ResolveWaitingAmountAsync(
+                tenantId, request.JobId, request.JobVehicleLogId, request.WaitingStartTime, request.WaitingEndTime, request.Amount, ct);
+            if (amountError != null)
+                return amountError;
 
             var entity = new AdditionalJob
             {
                 TenantId = tenantId,
                 JobId = request.JobId,
+                JobVehicleLogId = request.JobVehicleLogId,
                 WaitingStartTime = request.WaitingStartTime.ToUniversalTime(),
                 WaitingEndTime = request.WaitingEndTime.ToUniversalTime(),
-                Amount = request.Amount,
+                Amount = resolvedAmount,
                 Reason = NormalizeOptional(request.Reason),
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = actorUserId
             };
 
             var created = await _repo.AddAdditionalJobAsync(entity, ct);
+            await _repo.RecalculateJobTotalsAsync(tenantId, request.JobId, ct);
             return ServiceResult<AdditionalJobDto>.Created(MapWaiting(created), "Waiting time entry added successfully.");
-        }, "creating additional job entry");
+        }, "creating additional job entry", ct);
 
     public Task<ServiceResult<AdditionalJobDto>> UpdateAsync(long tenantId, long id, UpdateAdditionalJobRequest request, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
@@ -587,14 +930,28 @@ public class AdditionalJobService : BaseService, IAdditionalJobService
             if (entity == null)
                 return ServiceResult<AdditionalJobDto>.NotFound($"Additional job entry {id} not found.");
 
+            if (entity.Job?.JobStatus == JobStatusType.Cancelled)
+                return ServiceResult<AdditionalJobDto>.Conflict("Cannot modify waiting charges on a cancelled job.");
+
+            if (request.JobVehicleLogId.HasValue && !await _repo.JobVehicleLogBelongsToJobAsync(tenantId, entity.JobId, request.JobVehicleLogId.Value, ct))
+                return ServiceResult<AdditionalJobDto>.BadRequest($"Vehicle log {request.JobVehicleLogId.Value} does not belong to Job {entity.JobId}.");
+
+            var (amountError, resolvedAmount) = await ResolveWaitingAmountAsync(
+                tenantId, entity.JobId, request.JobVehicleLogId, request.WaitingStartTime, request.WaitingEndTime, request.Amount, ct);
+            if (amountError != null)
+                return amountError;
+
+            entity.JobVehicleLogId = request.JobVehicleLogId;
             entity.WaitingStartTime = request.WaitingStartTime.ToUniversalTime();
             entity.WaitingEndTime = request.WaitingEndTime.ToUniversalTime();
-            entity.Amount = request.Amount;
+            entity.Amount = resolvedAmount;
             entity.Reason = NormalizeOptional(request.Reason);
 
             await _repo.UpdateAdditionalJobAsync(entity, ct);
-            return ServiceResult<AdditionalJobDto>.Ok(MapWaiting(entity), "Waiting time entry updated successfully.");
-        }, $"updating additional job entry {id}");
+            await _repo.RecalculateJobTotalsAsync(tenantId, entity.JobId, ct);
+            var reloaded = await _repo.GetAdditionalJobByIdAsync(tenantId, id, ct) ?? entity;
+            return ServiceResult<AdditionalJobDto>.Ok(MapWaiting(reloaded), "Waiting time entry updated successfully.");
+        }, $"updating additional job entry {id}", ct);
 
     public Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
@@ -603,10 +960,37 @@ public class AdditionalJobService : BaseService, IAdditionalJobService
             if (entity == null)
                 return ServiceResult<bool>.NotFound($"Additional job entry {id} not found.");
 
+            if (entity.Job?.JobStatus == JobStatusType.Cancelled)
+                return ServiceResult<bool>.Conflict("Cannot delete waiting charges on a cancelled job.");
+
             entity.IsDelete = true;
             await _repo.UpdateAdditionalJobAsync(entity, ct);
+            await _repo.RecalculateJobTotalsAsync(tenantId, entity.JobId, ct);
             return ServiceResult<bool>.Ok(true, "Waiting time entry deleted successfully.");
-        }, $"deleting additional job entry {id}");
+        }, $"deleting additional job entry {id}", ct);
+
+    private async Task<(ServiceResult<AdditionalJobDto>? Error, decimal Amount)> ResolveWaitingAmountAsync(
+        long tenantId,
+        long jobId,
+        long? jobVehicleLogId,
+        DateTime startTime,
+        DateTime endTime,
+        decimal? requestedAmount,
+        CancellationToken ct)
+    {
+        if (requestedAmount.HasValue)
+            return (null, Math.Round(requestedAmount.Value, 2, MidpointRounding.AwayFromZero));
+
+        if (!jobVehicleLogId.HasValue)
+            return (ServiceResult<AdditionalJobDto>.BadRequest("Amount is required when no vehicle log with WaitingChargePerHour is selected."), 0m);
+
+        var rateCard = await _repo.GetJobVehicleLogRateCardAsync(tenantId, jobId, jobVehicleLogId.Value, ct);
+        if (rateCard?.WaitingChargePerHour is not > 0)
+            return (ServiceResult<AdditionalJobDto>.BadRequest("Amount is required when the linked vehicle log has no WaitingChargePerHour configured."), 0m);
+
+        var hours = (decimal)(endTime - startTime).TotalHours;
+        return (null, Math.Round(hours * rateCard.WaitingChargePerHour.Value, 2, MidpointRounding.AwayFromZero));
+    }
 
     private static AdditionalJobDto MapWaiting(AdditionalJob a) => new()
     {
@@ -614,6 +998,9 @@ public class AdditionalJobService : BaseService, IAdditionalJobService
         TenantId = a.TenantId,
         JobId = a.JobId,
         JobKey = a.Job?.JobKey,
+        JobVehicleLogId = a.JobVehicleLogId,
+        VehicleNumber = a.JobVehicleLog?.Vehicle?.VehicleNumber,
+        WorkDate = a.JobVehicleLog?.WorkDate,
         WaitingStartTime = a.WaitingStartTime,
         WaitingEndTime = a.WaitingEndTime,
         Amount = a.Amount,
@@ -637,7 +1024,7 @@ public class JobPaymentService : BaseService, IJobPaymentService
             var (items, total) = await _repo.GetPagedJobPaymentsAsync(tenantId, filter, ct);
             return ServiceResult<PagedResultDto<JobPaymentDto>>.Ok(
                 PagedResultDto<JobPaymentDto>.Create(items.Select(MapPayment).ToList(), total, filter.NormalizedPageNumber, filter.NormalizedPageSize));
-        }, "retrieving job payments");
+        }, "retrieving job payments", ct);
 
     public Task<ServiceResult<JobPaymentDto>> GetByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
@@ -646,19 +1033,23 @@ public class JobPaymentService : BaseService, IJobPaymentService
             return entity == null
                 ? ServiceResult<JobPaymentDto>.NotFound($"Job payment {id} not found.")
                 : ServiceResult<JobPaymentDto>.Ok(MapPayment(entity));
-        }, $"retrieving job payment {id}");
+        }, $"retrieving job payment {id}", ct);
 
     public Task<ServiceResult<JobPaymentDto>> CreateAsync(long tenantId, long actorUserId, CreateJobPaymentRequest request, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {
-            var jobKey = request.JobKey.Trim().ToUpperInvariant();
-            if (!await _repo.JobKeyExistsAsync(tenantId, jobKey, ct: ct))
-                return ServiceResult<JobPaymentDto>.NotFound($"Job with key '{jobKey}' not found.");
+            var job = await ResolveJobAsync(tenantId, request.JobId, request.JobKey, ct);
+            if (job == null)
+                return ServiceResult<JobPaymentDto>.NotFound("Referenced Job was not found.");
+
+            if (await ValidatePaymentAsync(tenantId, job, request.CollectedAmount, request.Discount, excludePaymentId: null, ct) is { } validationError)
+                return validationError;
 
             var entity = new JobPayment
             {
                 TenantId = tenantId,
-                JobKey = jobKey,
+                JobId = job.JobId,
+                JobKey = job.JobKey,
                 CollectedAmount = request.CollectedAmount,
                 Discount = request.Discount,
                 SettlementStatus = request.SettlementStatus,
@@ -669,7 +1060,7 @@ public class JobPaymentService : BaseService, IJobPaymentService
 
             var created = await _repo.AddJobPaymentAsync(entity, ct);
             return ServiceResult<JobPaymentDto>.Created(MapPayment(created), "Job payment recorded successfully.");
-        }, "recording job payment");
+        }, "recording job payment", ct);
 
     public Task<ServiceResult<JobPaymentDto>> UpdateAsync(long tenantId, long id, long actorUserId, UpdateJobPaymentRequest request, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
@@ -678,11 +1069,15 @@ public class JobPaymentService : BaseService, IJobPaymentService
             if (entity == null)
                 return ServiceResult<JobPaymentDto>.NotFound($"Job payment {id} not found.");
 
-            var jobKey = request.JobKey.Trim().ToUpperInvariant();
-            if (!await _repo.JobKeyExistsAsync(tenantId, jobKey, ct: ct))
-                return ServiceResult<JobPaymentDto>.NotFound($"Job with key '{jobKey}' not found.");
+            var job = await ResolveJobAsync(tenantId, request.JobId, request.JobKey, ct);
+            if (job == null)
+                return ServiceResult<JobPaymentDto>.NotFound("Referenced Job was not found.");
 
-            entity.JobKey = jobKey;
+            if (await ValidatePaymentAsync(tenantId, job, request.CollectedAmount, request.Discount, excludePaymentId: id, ct) is { } validationError)
+                return validationError;
+
+            entity.JobId = job.JobId;
+            entity.JobKey = job.JobKey;
             entity.CollectedAmount = request.CollectedAmount;
             entity.Discount = request.Discount;
             entity.SettlementStatus = request.SettlementStatus;
@@ -691,8 +1086,9 @@ public class JobPaymentService : BaseService, IJobPaymentService
             entity.UpdatedBy = actorUserId;
 
             await _repo.UpdateJobPaymentAsync(entity, ct);
-            return ServiceResult<JobPaymentDto>.Ok(MapPayment(entity), "Job payment updated successfully.");
-        }, $"updating job payment {id}");
+            var reloaded = await _repo.GetJobPaymentByIdAsync(tenantId, id, ct) ?? entity;
+            return ServiceResult<JobPaymentDto>.Ok(MapPayment(reloaded), "Job payment updated successfully.");
+        }, $"updating job payment {id}", ct);
 
     public Task<ServiceResult<bool>> DeleteAsync(long tenantId, long id, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
@@ -701,16 +1097,59 @@ public class JobPaymentService : BaseService, IJobPaymentService
             if (entity == null)
                 return ServiceResult<bool>.NotFound($"Job payment {id} not found.");
 
+            if (entity.Job?.JobStatus == JobStatusType.Cancelled)
+                return ServiceResult<bool>.Conflict("Cannot delete payments on a cancelled job.");
+
             entity.IsDelete = true;
             await _repo.UpdateJobPaymentAsync(entity, ct);
             return ServiceResult<bool>.Ok(true, "Job payment deleted successfully.");
-        }, $"deleting job payment {id}");
+        }, $"deleting job payment {id}", ct);
+
+    private async Task<ServiceResult<JobPaymentDto>?> ValidatePaymentAsync(
+        long tenantId,
+        Job job,
+        decimal collectedAmount,
+        decimal? discount,
+        long? excludePaymentId,
+        CancellationToken ct)
+    {
+        if (job.JobStatus == JobStatusType.Cancelled)
+            return ServiceResult<JobPaymentDto>.Conflict("Cannot record or modify payments for a cancelled job.");
+
+        var discountAmt = discount ?? 0m;
+        if (collectedAmount == 0m && discountAmt == 0m)
+            return ServiceResult<JobPaymentDto>.BadRequest("CollectedAmount or Discount must be greater than zero.");
+
+        var (existingCollected, existingDiscount, _) = await _repo.GetActiveJobPaymentTotalsAsync(tenantId, job.JobId, excludePaymentId, ct);
+        var cumulativeApplied = existingCollected + existingDiscount + collectedAmount + discountAmt;
+        if (job.TotalAmount > 0m && cumulativeApplied > job.TotalAmount + 0.01m)
+        {
+            var remaining = Math.Max(0m, job.TotalAmount - existingCollected - existingDiscount);
+            return ServiceResult<JobPaymentDto>.BadRequest(
+                $"Collected + discount ({collectedAmount + discountAmt:0.00}) exceeds the remaining job balance ({remaining:0.00}).");
+        }
+
+        return null;
+    }
+
+    private async Task<Job?> ResolveJobAsync(long tenantId, long? jobId, string? jobKey, CancellationToken ct)
+    {
+        if (jobId.HasValue)
+            return await _repo.GetJobByIdAsync(tenantId, jobId.Value, asNoTracking: true, ct);
+
+        if (!string.IsNullOrWhiteSpace(jobKey))
+            return await _repo.GetJobByKeyAsync(tenantId, jobKey.Trim().ToUpperInvariant(), ct);
+
+        return null;
+    }
 
     private static JobPaymentDto MapPayment(JobPayment p) => new()
     {
         JobPaymentId = p.JobPaymentId,
         TenantId = p.TenantId,
-        JobKey = p.JobKey,
+        JobId = p.JobId,
+        JobKey = p.Job?.JobKey ?? p.JobKey,
+        JobTotalAmount = p.Job?.TotalAmount,
         CollectedAmount = p.CollectedAmount,
         Discount = p.Discount,
         SettlementStatus = p.SettlementStatus,
