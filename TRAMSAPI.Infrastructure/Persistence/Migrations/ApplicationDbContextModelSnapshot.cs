@@ -4087,6 +4087,10 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("implement_asset_id");
 
+                    b.Property<long?>("ImplementMasterId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("implement_master_id");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -4132,6 +4136,8 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                     b.HasKey("RateCardId");
 
                     b.HasIndex("ImplementAssetId");
+
+                    b.HasIndex("ImplementMasterId");
 
                     b.HasIndex("VehicleId");
 
@@ -5590,6 +5596,11 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ImplementAssetId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("TRAMSAPI.Domain.Entities.ImplementationMaster", "ImplementMaster")
+                        .WithMany()
+                        .HasForeignKey("ImplementMasterId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TRAMSAPI.Domain.Entities.Vehicle", "Vehicle")
                         .WithMany("RateCards")
                         .HasForeignKey("VehicleId")
@@ -5601,6 +5612,8 @@ namespace TRAMSAPI.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("ImplementAsset");
+
+                    b.Navigation("ImplementMaster");
 
                     b.Navigation("Vehicle");
 
