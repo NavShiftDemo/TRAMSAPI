@@ -1060,8 +1060,8 @@ public class AdditionalJobService : BaseService, IAdditionalJobService
             if (entity == null)
                 return ServiceResult<AdditionalJobDto>.NotFound($"Additional job entry {id} not found.");
 
-            if (entity.Job?.JobStatus == JobStatusType.Cancelled)
-                return ServiceResult<AdditionalJobDto>.Conflict("Cannot modify waiting charges on a cancelled job.");
+            if (entity.Job == null || entity.Job.JobStatus == JobStatusType.Cancelled)
+                return ServiceResult<AdditionalJobDto>.Conflict("Cannot modify waiting charges on a deleted or cancelled job.");
 
             if (request.JobVehicleLogId.HasValue && !await _repo.JobVehicleLogBelongsToJobAsync(tenantId, entity.JobId, request.JobVehicleLogId.Value, ct))
                 return ServiceResult<AdditionalJobDto>.BadRequest($"Vehicle log {request.JobVehicleLogId.Value} does not belong to Job {entity.JobId}.");
@@ -1090,8 +1090,8 @@ public class AdditionalJobService : BaseService, IAdditionalJobService
             if (entity == null)
                 return ServiceResult<bool>.NotFound($"Additional job entry {id} not found.");
 
-            if (entity.Job?.JobStatus == JobStatusType.Cancelled)
-                return ServiceResult<bool>.Conflict("Cannot delete waiting charges on a cancelled job.");
+            if (entity.Job == null || entity.Job.JobStatus == JobStatusType.Cancelled)
+                return ServiceResult<bool>.Conflict("Cannot delete waiting charges on a deleted or cancelled job.");
 
             entity.IsDelete = true;
             await _repo.UpdateAdditionalJobAsync(entity, ct);
@@ -1227,8 +1227,8 @@ public class JobPaymentService : BaseService, IJobPaymentService
             if (entity == null)
                 return ServiceResult<bool>.NotFound($"Job payment {id} not found.");
 
-            if (entity.Job?.JobStatus == JobStatusType.Cancelled)
-                return ServiceResult<bool>.Conflict("Cannot delete payments on a cancelled job.");
+            if (entity.Job == null || entity.Job.JobStatus == JobStatusType.Cancelled)
+                return ServiceResult<bool>.Conflict("Cannot delete payments on a deleted or cancelled job.");
 
             entity.IsDelete = true;
             await _repo.UpdateJobPaymentAsync(entity, ct);

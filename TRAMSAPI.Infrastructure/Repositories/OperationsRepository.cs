@@ -799,6 +799,7 @@ public class OperationsRepository : IOperationsRepository
                     oldLog.IsDelete = true;
                     foreach (var bi in oldLog.BillingItems) bi.IsDelete = true;
                     foreach (var ca in oldLog.CrewAssignments) ca.IsDelete = true;
+                    foreach (var wa in oldLog.AdditionalJobs) wa.IsDelete = true;
                 }
 
                 await _context.SaveChangesAsync(token);
@@ -862,7 +863,11 @@ public class OperationsRepository : IOperationsRepository
             .Include(a => a.Job)
             .Include(a => a.JobVehicleLog)
                 .ThenInclude(l => l!.Vehicle)
-            .Where(a => a.TenantId == tenantId);
+            .Where(a => a.TenantId == tenantId &&
+                        a.Job != null &&
+                        !a.Job.IsDelete &&
+                        a.Job.JobStatus != JobStatusType.Cancelled &&
+                        (!a.JobVehicleLogId.HasValue || (a.JobVehicleLog != null && !a.JobVehicleLog.IsDelete)));
 
         if (jobId.HasValue)
             query = query.Where(a => a.JobId == jobId.Value);
@@ -906,7 +911,11 @@ public class OperationsRepository : IOperationsRepository
             .Include(a => a.Job)
             .Include(a => a.JobVehicleLog)
                 .ThenInclude(l => l!.Vehicle)
-            .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.WaitingId == id, ct);
+            .FirstOrDefaultAsync(a =>
+                a.TenantId == tenantId &&
+                a.WaitingId == id &&
+                a.Job != null &&
+                !a.Job.IsDelete, ct);
 
     public async Task<AdditionalJob> AddAdditionalJobAsync(AdditionalJob entity, CancellationToken ct = default)
     {
@@ -930,7 +939,10 @@ public class OperationsRepository : IOperationsRepository
         var query = _context.JobPayments
             .AsNoTracking()
             .Include(p => p.Job)
-            .Where(p => p.TenantId == tenantId && (p.Job == null || p.Job.JobStatus != JobStatusType.Cancelled));
+            .Where(p => p.TenantId == tenantId &&
+                        p.Job != null &&
+                        !p.Job.IsDelete &&
+                        p.Job.JobStatus != JobStatusType.Cancelled);
 
         if (filter.JobId.HasValue)
             query = query.Where(p => p.JobId == filter.JobId.Value);
@@ -976,7 +988,11 @@ public class OperationsRepository : IOperationsRepository
     public Task<JobPayment?> GetJobPaymentByIdAsync(long tenantId, long id, CancellationToken ct = default) =>
         _context.JobPayments
             .Include(p => p.Job)
-            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.JobPaymentId == id, ct);
+            .FirstOrDefaultAsync(p =>
+                p.TenantId == tenantId &&
+                p.JobPaymentId == id &&
+                p.Job != null &&
+                !p.Job.IsDelete, ct);
 
     public async Task<JobPayment> AddJobPaymentAsync(JobPayment entity, CancellationToken ct = default)
     {
@@ -1255,7 +1271,11 @@ public class OperationsRepository : IOperationsRepository
     {
         var query = _context.JobVehicleLogs
             .AsNoTracking()
-            .Where(l => l.TenantId == tenantId && l.EndReading.HasValue);
+            .Where(l => l.TenantId == tenantId &&
+                        l.EndReading.HasValue &&
+                        l.Job != null &&
+                        !l.Job.IsDelete &&
+                        l.Job.JobStatus != JobStatusType.Cancelled);
 
         query = implementAssetId.HasValue
             ? query.Where(l => l.ImplementAssetId == implementAssetId.Value)
@@ -1323,7 +1343,10 @@ public class OperationsRepository : IOperationsRepository
     }
 
     public Task<bool> VehicleTypeExistsAsync(long tenantId, long vehicleTypeId, CancellationToken ct = default) =>
-        _context.VehicleTypes.AnyAsync(t => (t.TenantId == tenantId || t.TenantId == 0) && t.VehicleTypeId == vehicleTypeId, ct);
+        _context.VehicleTypes.AnyAsync(t =>
+            (t.TenantId == tenantId || t.TenantId == 0) &&
+            t.VehicleTypeId == vehicleTypeId &&
+            t.Status != VehicleMasterStatus.Deleted, ct);
 
     public Task<bool> VehicleExistsAsync(long tenantId, long vehicleId, CancellationToken ct = default) =>
         _context.Vehicles.AnyAsync(v => v.TenantId == tenantId && v.VehicleId == vehicleId, ct);
